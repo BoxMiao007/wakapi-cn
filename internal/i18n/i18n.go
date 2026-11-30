@@ -84,7 +84,14 @@ func translateCore(core string) (string, bool) {
 		return v, true
 	}
 	// The alerts template uses `capitalize`, so a dictionary entry written in
-	// lower case can reach us with an upper-case first letter.
+	// lower case can reach us with an upper-case first letter. Lower only the
+	// first character, preserving proper nouns such as WakaTime/API/URL.
+	if len(core) > 0 {
+		firstLower := strings.ToLower(core[:1]) + core[1:]
+		if v, ok := textDict[firstLower]; ok {
+			return v, true
+		}
+	}
 	if lower := strings.ToLower(core); lower != core {
 		if v, ok := textDict[lower]; ok {
 			return v, true

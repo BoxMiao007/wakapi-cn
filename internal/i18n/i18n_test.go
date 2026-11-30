@@ -36,6 +36,13 @@ func TestTranslateCapitalizedMessage(t *testing.T) {
 	}
 }
 
+func TestTranslateCapitalizedProperNounMessage(t *testing.T) {
+	out := TranslateHTMLString(`<div>Failed to connect to WakaTime, API key or endpoint URL invalid?</div>`)
+	if !strings.Contains(out, "连接 WakaTime 失败，API 密钥或端点 URL 无效？") {
+		t.Fatalf("proper-noun message not translated: %s", out)
+	}
+}
+
 func TestTranslateString(t *testing.T) {
 	if got := TranslateString("Missing parameters"); got != "缺少参数" {
 		t.Fatalf("TranslateString = %q", got)
