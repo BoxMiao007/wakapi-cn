@@ -6,7 +6,7 @@
 <!-- vibe-feature-registry:begin -->
 ## 本 Fork 功能清单
 
-- (暂无登记,第一个功能合入时添加)
+- **简体中文界面** — 运行期 i18n 层将上游英文界面翻译为简体中文；词典位于 `internal/i18n/locales/zh-CN.json`，上游 `views/`、`routes/` 保持原样。
 <!-- vibe-feature-registry:end -->
 
 <p align="center">

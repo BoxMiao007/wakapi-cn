@@ -111,7 +111,7 @@ function TimePicker({fromDate, toDate, timeSelection}) {
             const query = new URLSearchParams(window.location.search)
             if (query.has('interval')) {
                 const refEl = document.getElementById(`time-option-${query.get('interval')}`)
-                this.timeSelection = refEl ? refEl.childNodes[0].textContent : 'Unknown'
+                this.timeSelection = refEl ? refEl.childNodes[0].textContent : '未知'
             }
 
             // Time picker keyboard shortcuts

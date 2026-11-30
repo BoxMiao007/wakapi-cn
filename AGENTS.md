@@ -10,7 +10,7 @@ Wakapi 是一个极简、自托管、兼容 WakaTime 的编码统计后端。本
 ## 汉化原则
 
 - 所有简体中文文案由本 fork 自行翻译,**不复制、不参考任何第三方中文 fork 的译文或代码**。
-- 优先只改展示层(`views/` 模板与 `static/` 中的界面文案),不改 API 字段、数据库 schema、统计口径;确需改动时先在 `docs/decisions.md` 记录原因与影响。
+- 汉化采用**运行期 i18n 层**：上游 `views/` 与 `routes/` 保持原样，词典集中在 `internal/i18n/locales/zh-CN.json`；页面通过 `middlewares.NewLocalizeMiddleware` 翻译渲染后的 HTML/SVG，邮件在发送前翻译正文。新增或修改文案优先改词典，不把中文直接写回上游模板或路由消息；仅在格式化/展示逻辑确有必要时做最小代码改动，并记录在 `docs/decisions.md`。
 - 专有名词(如 WakaTime、Wakapi、API、Prometheus)和配置键、环境变量、代码标识符保留原文,不强行翻译。
 
 ## 协作模式
@@ -22,7 +22,7 @@ Wakapi 是一个极简、自托管、兼容 WakaTime 的编码统计后端。本
 ## 完成定义(每次交付前核对)
 
 1. 验证门通过:
-   - 类型检查:`$env:CGO_ENABLED='0'; $pkgs = go list ./... | Where-Object { $_ -notmatch '/scripts$' }; go vet $pkgs`(待实测:首次运行核实后移除本标注)
+   - 类型检查:`$env:CGO_ENABLED='0'; $pkgs = go list ./... | Where-Object { $_ -notmatch '/scripts$' }; go vet $pkgs`
    - 单元测试:同一 `$pkgs` 下执行 `$env:CGO_ENABLED='0'; go test $pkgs -run ./...`(来自 CI 的等价 PowerShell 写法)
 2. 功能跑通:用下面的方式启动并自测核心路径;有界面或输出变化,附截图或运行结果。
    ```powershell
@@ -88,7 +88,7 @@ fork 版本号 = 上游版本号 + `-fork.N`(N 为 fork 修改序号,纯同步�
 
 本节是功能登记的**唯一事实源**:新功能合入集成分支时在此登记一条(`**功能名** — 一句话说明`),功能下线时移除。agent 需要了解本 fork 有哪些功能时只读本节即可,不要为读功能清单去打开 README(那里只是给人看的镜像)。代码演变见 git 历史(`git log upstream/master..master --no-merges`)。
 
-- (暂无登记,第一个功能合入时添加)
+- **简体中文界面** — 运行期 i18n 层将上游英文界面翻译为简体中文；词典位于 `internal/i18n/locales/zh-CN.json`，上游 `views/`、`routes/` 保持原样。
 
 `README.md` 顶部的 `vibe-feature-registry` 标记块是本节给人看的镜像:登记/移除功能时,同一个动作里同步更新本节和该标记块,防止两处漂移。
 

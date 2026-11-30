@@ -290,8 +290,10 @@ func main() {
 	// Setup Sub Routers
 	rootRouter := chi.NewRouter()
 	rootRouter.Use(middlewares.NewSecurityMiddleware())
+	rootRouter.Use(middlewares.NewLocalizeMiddleware())
 
 	apiRouter := chi.NewRouter()
+	apiRouter.Use(middlewares.NewLocalizeMiddleware())
 
 	// Hook sub routers
 	router.Mount("/", rootRouter)

@@ -26,8 +26,8 @@ document.addEventListener('DOMContentLoaded', () => {
       })
       .catch(error => {
         if (!error.message.startsWith('json_error:')) {
-          const errorDetail = (error && error.message) ? " Error: " + error.message : "";  
-          alert("WebAuthn authentication failed. Please try again or use your password." + errorDetail);  
+          const errorDetail = (error && error.message) ? " 错误：" + error.message : "";
+          alert("WebAuthn 认证失败。请重试或使用密码登录。" + errorDetail);
         }
       });
   };
