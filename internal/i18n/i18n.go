@@ -83,6 +83,13 @@ func translateCore(core string) (string, bool) {
 	if v, ok := textDict[core]; ok {
 		return v, true
 	}
+	// The alerts template uses `capitalize`, so a dictionary entry written in
+	// lower case can reach us with an upper-case first letter.
+	if lower := strings.ToLower(core); lower != core {
+		if v, ok := textDict[lower]; ok {
+			return v, true
+		}
+	}
 	for _, p := range dynamicPatterns {
 		if p.re.MatchString(core) {
 			return p.re.ReplaceAllString(core, p.repl), true

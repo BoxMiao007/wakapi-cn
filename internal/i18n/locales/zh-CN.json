@@ -712,6 +712,8 @@
     "oidc provider \"%s\" not registered": "OIDC 提供程序 \"%s\" 未注册",
     "Unknown": "未知",
     "Unauthorized": "未授权",
-    "Error: Unauthorized": "错误：未授权"
+    "Error: Unauthorized": "错误：未授权",
+    "Password was updated successfully": "密码已成功更新",
+    "Password updated successfully": "密码已成功更新"
   }
 }

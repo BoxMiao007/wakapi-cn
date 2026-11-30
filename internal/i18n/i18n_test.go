@@ -29,6 +29,13 @@ func TestTranslateHTMLDynamicMessagePattern(t *testing.T) {
 	}
 }
 
+func TestTranslateCapitalizedMessage(t *testing.T) {
+	out := TranslateHTMLString(`<div>Password was updated successfully</div>`)
+	if !strings.Contains(out, "密码已成功更新") {
+		t.Fatalf("capitalized message not translated: %s", out)
+	}
+}
+
 func TestTranslateString(t *testing.T) {
 	if got := TranslateString("Missing parameters"); got != "缺少参数" {
 		t.Fatalf("TranslateString = %q", got)
