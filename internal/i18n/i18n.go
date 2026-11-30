@@ -25,6 +25,7 @@ type compiledPattern struct {
 
 var (
 	textDict        map[string]string
+	foldDict        map[string]string
 	dynamicPatterns []compiledPattern
 	tagNameRe       = regexp.MustCompile(`^</?\s*([a-zA-Z0-9]+)`)
 	attrRe          = regexp.MustCompile(`(?i)(\s(?:placeholder|title|aria-label|alt)\s*=\s*")([^"]*)(")`)
@@ -37,11 +38,15 @@ func init() {
 		panic("i18n: invalid locale data: " + err.Error())
 	}
 	textDict = make(map[string]string, len(f.Template)+len(f.Dynamic))
+	foldDict = make(map[string]string, len(f.Template)+len(f.Dynamic))
 	for k, v := range f.Template {
 		textDict[k] = v
 	}
 	for k, v := range f.Dynamic {
 		textDict[k] = v
+	}
+	for k, v := range textDict {
+		foldDict[strings.ToLower(k)] = v
 	}
 	dynamicPatterns = compilePatterns(f.Dynamic)
 }
@@ -83,19 +88,9 @@ func translateCore(core string) (string, bool) {
 	if v, ok := textDict[core]; ok {
 		return v, true
 	}
-	// The alerts template uses `capitalize`, so a dictionary entry written in
-	// lower case can reach us with an upper-case first letter. Lower only the
-	// first character, preserving proper nouns such as WakaTime/API/URL.
-	if len(core) > 0 {
-		firstLower := strings.ToLower(core[:1]) + core[1:]
-		if v, ok := textDict[firstLower]; ok {
-			return v, true
-		}
-	}
-	if lower := strings.ToLower(core); lower != core {
-		if v, ok := textDict[lower]; ok {
-			return v, true
-		}
+	// capitalize may change the first letter and lower-case the rest.
+	if v, ok := foldDict[strings.ToLower(core)]; ok {
+		return v, true
 	}
 	for _, p := range dynamicPatterns {
 		if p.re.MatchString(core) {

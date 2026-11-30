@@ -43,6 +43,18 @@ func TestTranslateCapitalizedProperNounMessage(t *testing.T) {
 	}
 }
 
+func TestTranslateCapitalizeLowercasesRest(t *testing.T) {
+	cases := map[string]string{
+		`<div>Import started. this will take several minutes. please check back later.</div>`: "导入已开始。这需要几分钟，请稍后查看。",
+		`<div>Wakatime api key updated successfully</div>`:                                    "Wakatime API 密钥更新成功",
+	}
+	for in, want := range cases {
+		if out := TranslateHTMLString(in); !strings.Contains(out, want) {
+			t.Fatalf("message not translated: input=%s output=%s", in, out)
+		}
+	}
+}
+
 func TestTranslateString(t *testing.T) {
 	if got := TranslateString("Missing parameters"); got != "缺少参数" {
 		t.Fatalf("TranslateString = %q", got)
