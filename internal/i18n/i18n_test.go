@@ -55,6 +55,13 @@ func TestTranslateCapitalizeLowercasesRest(t *testing.T) {
 	}
 }
 
+func TestTranslateAfterDateTime(t *testing.T) {
+	out := TranslateHTMLString(`<span>after 2026-11-30 15:57</span>`)
+	if !strings.Contains(out, "自 2026-11-30 15:57 起") {
+		t.Fatalf("after datetime not translated: %s", out)
+	}
+}
+
 func TestTranslateString(t *testing.T) {
 	if got := TranslateString("Missing parameters"); got != "缺少参数" {
 		t.Fatalf("TranslateString = %q", got)

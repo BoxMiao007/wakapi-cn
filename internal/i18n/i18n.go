@@ -80,6 +80,7 @@ func compilePatterns(m map[string]string) []compiledPattern {
 		compiledPattern{regexp.MustCompile(`^(\d+) hrs (\d+) mins$`), `$1 小时 $2 分钟`},
 		compiledPattern{regexp.MustCompile(`^of (\d+)$`), `共 $1`},
 		compiledPattern{regexp.MustCompile(`^(\d+) currently active users$`), `$1 名活跃用户`},
+		compiledPattern{regexp.MustCompile(`^after (\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)$`), `自 $1 起`},
 	)
 	return out
 }
