@@ -586,7 +586,13 @@
     "条目s": "条目",
     "分类s": "分类",
     "未知s": "未知",
-    "Error:": "错误："
+    "Error:": "错误：",
+    "You have coded a total of": "你已编码总计",
+    "for further details on subscriptions.": "了解更多订阅详情。",
+    "By purchasing a subscription, you agree that your e-mail address, plus all information optionally passed as billing details, will be processed by Stripe, according to their": "购买订阅即表示你同意：你的邮箱地址以及可选的账单信息将由 Stripe 根据其",
+    "privacy policy.": "隐私政策处理。",
+    "months gets dropped.": "个月的数据将被删除。",
+    "for more details.": "了解更多。"
   },
   "dynamic": {
     "unauthorized": "未授权",
