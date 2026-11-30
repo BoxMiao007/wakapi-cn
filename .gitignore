@@ -18,6 +18,8 @@ node_modules
 .venv
 venv
 .env
+*.key
+*.pem
 scripts/mysql_to_*.yml
 *.db-journal
 *.db-shm

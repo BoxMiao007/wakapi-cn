@@ -1,3 +1,14 @@
+<!-- vibe-coding-declaration:begin -->
+> [!IMPORTANT]
+> 本仓库由 AI 开发与维护，所有代码变更均由 AI 执行。
+<!-- vibe-coding-declaration:end -->
+
+<!-- vibe-feature-registry:begin -->
+## 本 Fork 功能清单
+
+- (暂无登记,第一个功能合入时添加)
+<!-- vibe-feature-registry:end -->
+
 <p align="center">
   <img src="static/assets/images/logo-gh.svg" width="350">
 </p>
