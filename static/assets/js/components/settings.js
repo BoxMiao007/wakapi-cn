@@ -19,29 +19,29 @@ PetiteVue.createApp({
         return this.activeTab === tab;
     },
     confirmChangeUsername() {
-        if (confirm("Are you sure? This cannot be undone.")) {
+        if (confirm("确定吗？此操作无法撤销。")) {
             document.querySelector("#form-change-username").submit();
         }
     },
     confirmRegenerate() {
-        if (confirm("Are you sure?")) {
+        if (confirm("确定吗？")) {
             document.querySelector("#form-regenerate-summaries").submit();
         }
     },
     confirmWakatimeImport() {
-        if (confirm("Are you sure? The import can not be undone.")) {
+        if (confirm("确定吗？导入操作无法撤销。")) {
             // weird hack to sync the "legacy importer" form field from the wakatime connection form to the (invisible) import form
             document.getElementById('use_legacy_importer').value = document.getElementById('use_legacy_importer_tmp').checked.toString()
             document.querySelector("#form-import-wakatime").submit();
         }
     },
     confirmClearData() {
-        if (confirm("Are you sure? This can not be undone!")) {
+        if (confirm("确定吗？此操作无法撤销！")) {
             document.querySelector("#form-clear-data").submit();
         }
     },
     confirmDeleteAccount() {
-        if (confirm("Are you sure? This can not be undone!")) {
+        if (confirm("确定吗？此操作无法撤销！")) {
             document.querySelector("#form-delete-user").submit();
         }
     },
@@ -64,7 +64,7 @@ PetiteVue.createApp({
             })
             .catch((error) => {
                 console.error(error);
-                alert(`Error: ${error.message}`);
+                alert(`错误：${error.message}`);
             });
     },
     mounted() {

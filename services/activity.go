@@ -133,14 +133,14 @@ func (s *ActivityService) getChartPastYear(user *models.User, darkTheme, hideAtt
 		fmt.Sprintf("rect:hover { filter: brightness(0.9) }"),
 	)
 
-	canvas.Text(0, 15, fmt.Sprintf("%s to %s", helpers.FormatDateHuman(summaries[0].FromTime.T()), helpers.FormatDateHuman(summaries[len(summaries)-1].ToTime.T())))
+	canvas.Text(0, 15, fmt.Sprintf("%s 至 %s", helpers.FormatDateHuman(summaries[0].FromTime.T()), helpers.FormatDateHuman(summaries[len(summaries)-1].ToTime.T())))
 
 	for i, s := range summaries {
 		total := s.TotalTime()
 		fillColor := utils.RGBAToHex(utils.FadeColors(colorRGBAMin, colorRGBAMax, float64(total)/float64(maxTotal)))
 
 		canvas.Group()
-		canvas.Title(fmt.Sprintf("%s on %s", helpers.FmtWakatimeDuration(total), helpers.FormatDateHuman(s.FromTime.T())))
+		canvas.Title(fmt.Sprintf("%s · %s", helpers.FmtWakatimeDuration(total), helpers.FormatDateHuman(s.FromTime.T())))
 		canvas.Rect(float64(i/gridRows)*(cellWidth+cellSpacing), 25+float64((i%gridRows)*(cellHeight+cellSpacing)), cellWidth, cellHeight, fmt.Sprintf("fill: %s", fillColor))
 		canvas.Gend()
 	}

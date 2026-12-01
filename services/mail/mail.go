@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/muety/wakapi/helpers"
+	"github.com/muety/wakapi/internal/i18n"
 	"github.com/muety/wakapi/models"
 	"github.com/muety/wakapi/routes"
 	"github.com/muety/wakapi/services"
@@ -21,11 +22,11 @@ const (
 	tplNameWakatimeFailureNotification = "wakatime_connection_failure"
 	tplNameReport                      = "report"
 	tplNameSubscriptionNotification    = "subscription_expiring"
-	subjectPasswordReset               = "Wakapi - Password Reset"
-	subjectImportNotification          = "Wakapi - Data Import Finished"
-	subjectWakatimeFailureNotification = "Wakapi - WakaTime Connection Failure"
-	subjectReport                      = "Wakapi - Report from %s"
-	subjectSubscriptionNotification    = "Wakapi - Subscription expiring / expired"
+	subjectPasswordReset               = "Wakapi - 密码重置"
+	subjectImportNotification          = "Wakapi - 数据导入完成"
+	subjectWakatimeFailureNotification = "Wakapi - WakaTime 连接失败"
+	subjectReport                      = "Wakapi - %s 的报告"
+	subjectSubscriptionNotification    = "Wakapi - 订阅即将到期 / 已到期"
 )
 
 type SendingService interface {
@@ -70,7 +71,7 @@ func (m *MailService) SendPasswordReset(recipient *models.User, resetLink string
 		To:      models.MailAddresses([]models.MailAddress{models.MailAddress(recipient.Email)}),
 		Subject: subjectPasswordReset,
 	}
-	mail.WithHTML(tpl.String())
+	mail.WithHTML(i18n.TranslateHTMLString(tpl.String()))
 	return m.sendingService.Send(mail)
 }
 
@@ -87,7 +88,7 @@ func (m *MailService) SendWakatimeFailureNotification(recipient *models.User, nu
 		To:      models.MailAddresses([]models.MailAddress{models.MailAddress(recipient.Email)}),
 		Subject: subjectWakatimeFailureNotification,
 	}
-	mail.WithHTML(tpl.String())
+	mail.WithHTML(i18n.TranslateHTMLString(tpl.String()))
 	return m.sendingService.Send(mail)
 }
 
@@ -105,7 +106,7 @@ func (m *MailService) SendImportNotification(recipient *models.User, duration ti
 		To:      models.MailAddresses([]models.MailAddress{models.MailAddress(recipient.Email)}),
 		Subject: subjectImportNotification,
 	}
-	mail.WithHTML(tpl.String())
+	mail.WithHTML(i18n.TranslateHTMLString(tpl.String()))
 	return m.sendingService.Send(mail)
 }
 
@@ -120,7 +121,7 @@ func (m *MailService) SendReport(recipient *models.User, report *models.Report) 
 		Subject:         fmt.Sprintf(subjectReport, helpers.FormatDateHuman(time.Now().In(recipient.TZ()))),
 		LinkUnsubscribe: recipient.UnsubscribeLink(),
 	}
-	mail.WithHTML(tpl.String())
+	mail.WithHTML(i18n.TranslateHTMLString(tpl.String()))
 	return m.sendingService.Send(mail)
 }
 
@@ -138,7 +139,7 @@ func (m *MailService) SendSubscriptionNotification(recipient *models.User, hasEx
 		To:      models.MailAddresses([]models.MailAddress{models.MailAddress(recipient.Email)}),
 		Subject: subjectSubscriptionNotification,
 	}
-	mail.WithHTML(tpl.String())
+	mail.WithHTML(i18n.TranslateHTMLString(tpl.String()))
 	return m.sendingService.Send(mail)
 }
 

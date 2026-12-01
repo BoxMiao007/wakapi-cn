@@ -3,6 +3,7 @@ package routes
 import (
 	"encoding/base64"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -968,15 +969,23 @@ func (h *SettingsHandler) validateWakatimeKey(apiKey string, baseUrl string) boo
 
 	request.Header = headers
 
-	res, err := utils.RaiseForStatus(h.httpClient.Do(request))
+	res, err := h.httpClient.Do(request)
 	if err != nil {
 		return false
 	}
 	defer res.Body.Close()
 
-	// as the client does not follow redirects and RaiseForStatus only raises for 4xx and 5xx, a 3xx status must be treated as an error, too
-	// e.g. wakatime may respond with a 302 as a failure indicator, see https://github.com/muety/wakapi/issues/986
+	// WakaTime now rejects API keys on read endpoints with 403 and a specific
+	// message, because API keys are only intended for plugin heartbeat writes.
+	// Treat that exact response as a valid plugin key; invalid keys return 401.
 	if res.StatusCode >= 300 && res.StatusCode < 400 {
+		return false
+	}
+	if res.StatusCode >= 400 {
+		if res.StatusCode == http.StatusForbidden {
+			body, _ := io.ReadAll(res.Body)
+			return strings.Contains(string(body), "API Keys are only for plugins")
+		}
 		return false
 	}
 

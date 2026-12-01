@@ -84,33 +84,33 @@ func DefaultTemplateFuncs() template.FuncMap {
 
 func typeName(t uint8) string {
 	if t == models.SummaryProject {
-		return "project"
+		return "项目"
 	}
 	if t == models.SummaryLanguage {
-		return "language"
+		return "语言"
 	}
 	if t == models.SummaryEditor {
-		return "editor"
+		return "编辑器"
 	}
 	if t == models.SummaryOS {
-		return "operating system"
+		return "操作系统"
 	}
 	if t == models.SummaryMachine {
-		return "machine"
+		return "机器"
 	}
 	if t == models.SummaryLabel {
-		return "label"
+		return "标签"
 	}
 	if t == models.SummaryBranch {
-		return "branch"
+		return "分支"
 	}
 	if t == models.SummaryEntity {
-		return "entity"
+		return "条目"
 	}
 	if t == models.SummaryCategory {
-		return "category"
+		return "分类"
 	}
-	return "unknown"
+	return "未知"
 }
 
 func loadTemplates() {

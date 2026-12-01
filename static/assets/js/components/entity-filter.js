@@ -6,7 +6,19 @@ function EntityFilter({type, options, selection}) {
         options: options,
         selection: selection,
         display() {
-            return this.type.capitalize()
+            const labels = {
+                project: '项目',
+                language: '语言',
+                editor: '编辑器',
+                os: '操作系统',
+                operating_system: '操作系统',
+                machine: '机器',
+                label: '标签',
+                branch: '分支',
+                entity: '条目',
+                category: '分类'
+            }
+            return labels[this.type] || this.type
         },
         onSelectionUpdated(e) {
             this.selection = e.target.value == 'null' ? null : e.target.value
