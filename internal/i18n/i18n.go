@@ -6,6 +6,7 @@ import (
 	"html"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -30,6 +31,7 @@ var (
 	tagNameRe       = regexp.MustCompile(`^</?\s*([a-zA-Z0-9]+)`)
 	attrRe          = regexp.MustCompile(`(?i)(\s(?:placeholder|title|aria-label|alt)\s*=\s*")([^"]*)(")`)
 	htmlLangRe      = regexp.MustCompile(`(?i)\slang\s*=\s*"[^"]*"`)
+	placeholderRe   = regexp.MustCompile(`%[sdv]`)
 )
 
 func init() {
@@ -56,22 +58,58 @@ func init() {
 func compilePatterns(m map[string]string) []compiledPattern {
 	out := make([]compiledPattern, 0)
 	for old, newValue := range m {
-		if !strings.Contains(old, "%") {
+		oldMatches := placeholderRe.FindAllStringIndex(old, -1)
+		if len(oldMatches) == 0 {
 			continue
 		}
-		quoted := regexp.QuoteMeta(old)
-		quoted = strings.ReplaceAll(quoted, "%s", "(.+?)")
-		quoted = strings.ReplaceAll(quoted, "%d", `(\d+)`)
-		quoted = strings.ReplaceAll(quoted, "%v", "(.+?)")
-		re, err := regexp.Compile("^" + quoted + "$")
+
+		var pattern strings.Builder
+		pattern.WriteString("^")
+		groupsByKind := make(map[byte][]int)
+		groupIndex := 0
+		last := 0
+		for _, match := range oldMatches {
+			pattern.WriteString(regexp.QuoteMeta(old[last:match[0]]))
+			groupIndex++
+			kind := old[match[0]]
+			if kind == 'd' {
+				pattern.WriteString(`(\d+)`)
+			} else {
+				pattern.WriteString(`(.+?)`)
+			}
+			groupsByKind[kind] = append(groupsByKind[kind], groupIndex)
+			last = match[1]
+		}
+		pattern.WriteString(regexp.QuoteMeta(old[last:]))
+		pattern.WriteString("$")
+		re, err := regexp.Compile(pattern.String())
 		if err != nil {
 			continue
 		}
-		repl := newValue
-		repl = strings.ReplaceAll(repl, "%s", "$1")
-		repl = strings.ReplaceAll(repl, "%d", "$1")
-		repl = strings.ReplaceAll(repl, "%v", "$1")
-		out = append(out, compiledPattern{re: re, repl: repl})
+
+		// Map the nth %s/%d/%v in the translation to the nth occurrence of
+		// the same placeholder type in the source, even if their order differs.
+		var repl strings.Builder
+		used := make(map[byte]int)
+		last = 0
+		for _, match := range placeholderRe.FindAllStringIndex(newValue, -1) {
+			repl.WriteString(newValue[last:match[0]])
+			kind := newValue[match[0]]
+			groups := groupsByKind[kind]
+			if len(groups) == 0 {
+				repl.WriteString(newValue[match[0]:match[1]])
+			} else {
+				index := used[kind]
+				used[kind]++
+				if index >= len(groups) {
+					index = len(groups) - 1
+				}
+				repl.WriteString("$" + strconv.Itoa(groups[index]))
+			}
+			last = match[1]
+		}
+		repl.WriteString(newValue[last:])
+		out = append(out, compiledPattern{re: re, repl: repl.String()})
 	}
 	sort.Slice(out, func(i, j int) bool { return len(out[i].re.String()) > len(out[j].re.String()) })
 	out = append(out,

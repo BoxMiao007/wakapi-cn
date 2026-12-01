@@ -74,3 +74,13 @@ func TestTranslateDefaultImprintPlaceholder(t *testing.T) {
 		t.Fatalf("default imprint placeholder not translated: %s", out)
 	}
 }
+
+func TestTranslateProjectTooltip(t *testing.T) {
+	out := TranslateHTMLString(`<a title="Project 'demo' (12 heartbeats)">demo</a>`)
+	if !strings.Contains(out, "（12 个心跳）") {
+		t.Fatalf("project tooltip not translated: %s", out)
+	}
+	if strings.Contains(out, "heartbeats") {
+		t.Fatalf("project tooltip still contains English: %s", out)
+	}
+}

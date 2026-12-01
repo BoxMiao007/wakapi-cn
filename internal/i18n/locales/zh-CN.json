@@ -596,6 +596,7 @@
     "for more details.": "了解更多。"
   },
   "dynamic": {
+    "Project '%s' (%d heartbeats)": "项目 '%s'（%d 个心跳）",
     "unauthorized": "未授权",
     "No authentication method is enabled or configured on this server.": "此服务器未启用或配置任何身份验证方式。",
     "local authentication is disabled on this server": "此服务器已禁用本地身份验证",
