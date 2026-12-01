@@ -67,3 +67,10 @@ func TestTranslateString(t *testing.T) {
 		t.Fatalf("TranslateString = %q", got)
 	}
 }
+
+func TestTranslateDefaultImprintPlaceholder(t *testing.T) {
+	out := TranslateHTMLString(`<p>no content here</p>`)
+	if !strings.Contains(out, "暂无内容") {
+		t.Fatalf("default imprint placeholder not translated: %s", out)
+	}
+}
