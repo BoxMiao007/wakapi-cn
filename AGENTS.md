@@ -2,6 +2,7 @@
 
 本文件面向在本仓库工作的 AI agent,由 fork 维护者维护,与上游无关。
 上游同步合并时,本文件若与上游版本冲突,一律保留本文件版本,不要恢复上游内容。
+本 fork 独立开发,对上游只读:只同步上游代码,不向上游推送分支、不提交 PR,也不参与上游贡献流程。
 
 ## 项目是什么
 
@@ -24,6 +25,7 @@ Wakapi 是一个极简、自托管、兼容 WakaTime 的编码统计后端。本
 1. 验证门通过:
    - 类型检查:`$env:CGO_ENABLED='0'; $pkgs = go list ./... | Where-Object { $_ -notmatch '/scripts$' }; go vet $pkgs`
    - 单元测试:同一 `$pkgs` 下执行 `$env:CGO_ENABLED='0'; go test $pkgs -run ./...`(来自 CI 的等价 PowerShell 写法)
+   - Windows 本地已知:`repositories` 包可能因 SQLite 测试库 `TempDir RemoveAll` 清理失败而报错;排除该包复跑,并在交付说明中如实说明,不得把失败写成通过。
 2. 功能跑通:用下面的方式启动并自测核心路径;有界面或输出变化,附截图或运行结果。
    ```powershell
    Copy-Item config.default.yml config.yml -ErrorAction SilentlyContinue
@@ -57,10 +59,12 @@ Wakapi 是一个极简、自托管、兼容 WakaTime 的编码统计后端。本
 
 - `master` 是集成分支:只接受两类提交——合并上游 `upstream/master`、合并功能分支。全局文档改动(如本文件)可直接提交在集成分支。
 - 新功能一律在 `feat/<功能名>` 短命分支上开发,完成后合回集成分支。
-- 推送目标始终是 `origin`(自己的 fork),绝不向 `upstream` 推送。
+- 推送目标始终是 `origin`(自己的 fork),**绝不向 `upstream` 推送**;`upstream` 的推送地址已在本地禁用(`no_push`),只保留 fetch。
+- 本 fork 独立开发,不向上游提交 PR,也不按上游贡献流程组织提交。
 
 ## 上游同步
 
+- 上游只读:只执行 `fetch` 与 `merge`,不向上游推送分支、不提交 PR、不在上游发起讨论或贡献。
 - 节奏:每 1~2 周或上游发版后同步一次,不长期积压。
 - **合并前:**
   - 工作区必须干净;有未提交改动先提交或 stash,并向用户说明放到了哪里。
@@ -95,6 +99,6 @@ fork 版本号 = 上游版本号 + `-fork.N`(N 为 fork 修改序号,纯同步�
 ## 降低合并冲突的约定
 
 - 能通过新增文件接入的功能,不修改上游既有文件。
-- 汉化改动尽量集中在 `views/` 与 `static/` 的文案;上游结构变化时按语义融合,保留中文文案。
+- 汉化改动集中在运行期 i18n 层与 `internal/i18n/locales/zh-CN.json`;上游 `views/`、`routes/` 保持原样,结构变化时按语义融合并保留中文词典。
 - 提交信息写清改动意图(做什么、为什么),便于合并冲突时判断取舍。
-- 本 fork 内提交信息用简体中文;如向上游提交 PR,遵循上游仓库的契约(如英文提交、Conventional Commits)。
+- 本 fork 内提交信息用简体中文,写清改动意图;本 fork 不向上游提交 PR,上游的贡献约定不适用于本仓库。
