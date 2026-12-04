@@ -1114,50 +1114,45 @@
             <div class="w-full lg:w-3/4">
                 <span class="flex font-semibold text-foreground text-lg mb-2">Your sub-users</span>
                 {{ if .SubUsers }}
-                <table class="w-full">
-                    <thead>
-                    <tr>
-                        <th class="text-left py-2 text-muted w-1/3">Name</th>
-                        <th class="text-left py-2 text-muted">API Key</th>
-                        <th class="text-right py-2 text-muted">Actions</th>
-                    </tr>
-                    </thead>
-                    <tbody>
+                <div class="flex flex-col gap-2">
                     {{ range $i, $Sub := .SubUsers }}
-                    <tr>
-                        <td class="py-2 pr-4 align-middle">
-                            <form action="" method="post" class="flex gap-1 items-center">
-                                <input type="hidden" name="action" value="rename_subuser">
-                                <input type="hidden" name="subuser_id" value="{{ $Sub.ID }}">
-                                <input type="text" name="subuser_name" value="{{ $Sub.Nickname }}" aria-label="Sub-user name" minlength="1" maxlength="64" required
-                                       class="appearance-none bg-transparent hover:bg-card focus:bg-focused text-foreground outline-none rounded py-1 px-2 w-full" style="min-width: 0">
-                                <button type="submit" class="shrink-0 py-1 px-3 rounded bg-card hover:bg-focused text-sm" title="Rename">Rename</button>
-                            </form>
-                        </td>
-                        <td class="py-2 pr-4 align-middle">
-                            <div class="flex gap-2 items-center">
-                                <input type="text" readonly aria-label="API Key" class="bg-transparent text-muted font-mono text-sm w-full truncate outline-none" style="min-width: 0" id="subuser-key-{{ $Sub.ID }}" value="{{ $Sub.ApiKey }}">
-                                <button type="button" class="shrink-0 py-1 px-3 rounded bg-card hover:bg-focused text-sm" title="Copy API Key" onclick="copyTextById('subuser-key-{{ $Sub.ID }}', event)">Copy</button>
+                    <!-- 圆角同心：按钮圆角 4px + 卡片内边距 12px = 卡片圆角 16px；阴影内联写，避免依赖预编译样式表中没有的类 -->
+                    <div class="bg-card" style="border-radius: 16px; padding: 12px 12px 12px 16px; box-shadow: 0 0 0 0.5px rgb(255 255 255 / .06), 0 1px 2px rgb(0 0 0 / .16), 0 4px 12px rgb(0 0 0 / .10)">
+                        <div class="flex items-center gap-2">
+                            <div class="flex flex-col grow" style="min-width: 0">
+                                <span class="font-semibold text-foreground truncate">{{ $Sub.DisplayName }}</span>
+                                <div class="flex items-center gap-2">
+                                    <input type="text" readonly aria-label="API Key" id="subuser-key-{{ $Sub.ID }}" value="{{ $Sub.ApiKey }}"
+                                           class="bg-transparent text-muted font-mono text-xs truncate outline-none" style="min-width: 0; width: 100%; max-width: 22rem">
+                                    <button type="button" class="btn-default btn-small shrink-0" title="Copy API Key" onclick="copyTextById('subuser-key-{{ $Sub.ID }}', event)">Copy</button>
+                                </div>
                             </div>
-                        </td>
-                        <td class="py-2 align-middle">
-                            <div class="flex gap-2 items-center justify-end">
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button type="button" class="btn-default btn-small" onclick="var d=document.getElementById('subuser-rename-{{ $Sub.ID }}'); d.open=!d.open; if(d.open){d.querySelector('input[name=subuser_name]').focus()}">Rename</button>
                                 <form action="" method="post" onsubmit="return confirm('确定要清空该子用户的统计数据吗？子用户与其 API 密钥会保留，此操作无法撤销。')">
                                     <input type="hidden" name="action" value="clear_subuser_data">
                                     <input type="hidden" name="subuser_id" value="{{ $Sub.ID }}">
-                                    <button type="submit" class="py-1 px-3 rounded bg-card hover:bg-focused text-sm whitespace-nowrap" title="Clear data">Clear data</button>
+                                    <button type="submit" class="btn-default btn-small whitespace-nowrap">Clear data</button>
                                 </form>
                                 <form action="" method="post" onsubmit="return confirm('确定要删除该子用户及其全部数据吗？此操作无法撤销。')">
                                     <input type="hidden" name="action" value="delete_subuser">
                                     <input type="hidden" name="subuser_id" value="{{ $Sub.ID }}">
-                                    <button type="submit" class="py-1 px-3 rounded bg-card hover:bg-focused text-danger text-sm" title="Delete sub-user" aria-label="Delete sub-user">✕</button>
+                                    <button type="submit" class="btn-danger btn-small" title="Delete sub-user">Delete</button>
                                 </form>
                             </div>
-                        </td>
-                    </tr>
+                        </div>
+                        <details id="subuser-rename-{{ $Sub.ID }}">
+                            <summary style="display: none">Rename</summary>
+                            <form action="" method="post" class="flex items-center gap-2" style="margin-top: 12px">
+                                <input type="hidden" name="action" value="rename_subuser">
+                                <input type="hidden" name="subuser_id" value="{{ $Sub.ID }}">
+                                <input type="text" name="subuser_name" value="{{ $Sub.Nickname }}" aria-label="Sub-user name" minlength="1" maxlength="64" required class="input-default grow">
+                                <button type="submit" class="btn-primary btn-small">Save</button>
+                            </form>
+                        </details>
+                    </div>
                     {{ end }}
-                    </tbody>
-                </table>
+                </div>
                 {{ else }}
                 <span class="block text-sm text-muted">No sub-users yet.</span>
                 {{ end }}
