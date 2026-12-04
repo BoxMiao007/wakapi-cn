@@ -593,7 +593,18 @@
     "By purchasing a subscription, you agree that your e-mail address, plus all information optionally passed as billing details, will be processed by Stripe, according to their": "购买订阅即表示你同意：你的邮箱地址以及可选的账单信息将由 Stripe 根据其",
     "privacy policy.": "隐私政策处理。",
     "months gets dropped.": "个月的数据将被删除。",
-    "for more details.": "了解更多。"
+    "for more details.": "了解更多。",
+    "Timekeep is a dedicated integration data space for tracking application usage. Use exactly one dedicated sub-user for Timekeep, not one sub-user per program. All programs report into that single data space, where each program's time is tracked separately.": "Timekeep 是用于应用使用时长统计的专用集成数据空间。Timekeep 只用一个专用子用户，不要按程序分别创建子用户。所有程序都上报到这一个数据空间，各程序的时长在该空间内分别统计。",
+    "Use the": "请在",
+    "page to create one dedicated sub-user, then paste its API key into Timekeep's Wakapi configuration.": "页面中创建一个专用子用户，然后将其 API 密钥填入 Timekeep 的 Wakapi 配置。",
+    "Endpoint:": "上报端点：",
+    "This integration is independent of the WakaTime relay above. Normal heartbeats sent to Wakapi's regular": "此集成与上方的 WakaTime 转发彼此独立。发送到 Wakapi 普通",
+    "endpoint, normal WakaTime users and other data spaces are not affected.": "端点的普通心跳、普通 WakaTime 用户以及其他数据空间都不受影响。",
+    "Status:": "状态：",
+    "Not configured": "未配置",
+    "Timekeep data spaces": "Timekeep 数据空间",
+    "No Timekeep data space yet. Use the": "尚无 Timekeep 数据空间。请在",
+    "page to create one, then send its first heartbeat to the endpoint above to activate it. Do not create one sub-user per program.": "页面中创建一个，然后向上述端点发送其第一条心跳即可激活。不要按程序分别创建子用户。"
   },
   "dynamic": {
     "Project '%s' (%d heartbeats)": "项目 '%s'（%d 个心跳）",

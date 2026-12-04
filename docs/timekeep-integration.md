@@ -41,6 +41,7 @@ POST /api/integrations/timekeep/heartbeat
 
 ## 使用建议与限制
 
+- **设置 → 集成**页有独立的 Timekeep 卡片：显示当前状态、上报端点和已标记为集成数据空间的子用户（及其 API 密钥复制按钮）。未配置时会引导前往「子用户」页创建专用子用户。
 - 请使用**新建的专用子用户**（设置 → 子用户 → 创建，复制其 API Key 填入 Timekeep）。同一个子用户就是唯一的 Timekeep 数据空间，不要按程序创建多个子用户。
 - 不要把已有普通数据的用户切换到集成模式：历史 durations 不会自动回算，需要在该用户设置页执行「重新生成汇总」（regenerate summaries）后才会统一为按程序计时。
 - 集成模式下 summary 不使用持久化的每日 summary（但 `Aliased` 缓存仍生效），因此没有历史持久化 summary 的捷径；数据量通常不大，开销可接受。

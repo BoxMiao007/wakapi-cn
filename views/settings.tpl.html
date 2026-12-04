@@ -807,6 +807,44 @@
                 <input type="hidden" name="use_legacy_importer" id="use_legacy_importer">
             </form>
 
+            <div class="w-full lg:w-3/4" id="timekeep-integration">
+                <div class="flex flex-wrap md:flex-nowrap mb-8 gap-x-4">
+                    <div class="w-full md:w-1/2 mb-4 md:mb-0 inline-block">
+                        <label class="font-semibold text-foreground text-lg">Timekeep</label>
+                        <span class="block text-sm text-muted">
+                            Timekeep is a dedicated integration data space for tracking application usage. Use exactly one dedicated sub-user for Timekeep, not one sub-user per program. All programs report into that single data space, where each program's time is tracked separately.<br><br>
+                            Use the <a class="link" href="settings#subusers">Sub-users</a> page to create one dedicated sub-user, then paste its API key into Timekeep's Wakapi configuration.<br><br>
+                            Endpoint: <span class="text-xs font-mono">POST {{ getPublicUrl }}/api/integrations/timekeep/heartbeat</span><br><br>
+                            This integration is independent of the WakaTime relay above. Normal heartbeats sent to Wakapi's regular <span class="text-xs font-mono">/api/heartbeat</span> endpoint, normal WakaTime users and other data spaces are not affected.
+                        </span>
+                    </div>
+                    <div class="w-full md:w-1/2">
+                        <span class="block text-sm text-muted mb-2">Status:
+                            {{ if .HasTimekeepDataSpace }}<span class="font-semibold text-green-500">Active</span>{{ else }}<span class="font-semibold text-red-500">Not configured</span>{{ end }}
+                        </span>
+                        {{ if .HasTimekeepDataSpace }}
+                        <span class="block text-sm text-muted mb-2">Timekeep data spaces</span>
+                        {{ if .User.IntegrationMode }}
+                        <div class="flex gap-2 items-center mb-2">
+                            <span class="text-foreground text-sm w-24 shrink-0">{{ .User.DisplayName }}</span>
+                            <input type="text" readonly class="bg-transparent text-muted font-mono text-xs w-full" id="timekeep-current-key" value="{{ .User.ApiKey }}">
+                            <button type="button" class="py-2 px-3 rounded bg-card hover:bg-focused text-sm shrink-0" title="Copy API Key" onclick="copyTextById('timekeep-current-key', event)">Copy</button>
+                        </div>
+                        {{ end }}
+                        {{ range $Sub := .TimekeepSubUsers }}
+                        <div class="flex gap-2 items-center mb-2">
+                            <span class="text-foreground text-sm w-24 shrink-0">{{ $Sub.DisplayName }}</span>
+                            <input type="text" readonly class="bg-transparent text-muted font-mono text-xs w-full" id="timekeep-subuser-key-{{ $Sub.ID }}" value="{{ $Sub.ApiKey }}">
+                            <button type="button" class="py-2 px-3 rounded bg-card hover:bg-focused text-sm shrink-0" title="Copy API Key" onclick="copyTextById('timekeep-subuser-key-{{ $Sub.ID }}', event)">Copy</button>
+                        </div>
+                        {{ end }}
+                        {{ else }}
+                        <span class="block text-sm text-muted">No Timekeep data space yet. Use the <a class="link" href="settings#subusers">Sub-users</a> page to create one, then send its first heartbeat to the endpoint above to activate it. Do not create one sub-user per program.</span>
+                        {{ end }}
+                    </div>
+                </div>
+            </div>
+
             <div class="w-full lg:w-3/4">
                 <hr class="border-t border-focused mb-4">
             </div>
