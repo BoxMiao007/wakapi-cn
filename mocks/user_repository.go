@@ -61,6 +61,17 @@ func (m *UserRepositoryMock) GetAllByLeaderboard(leaderboardEnabled bool) ([]*mo
 	return args.Get(0).([]*models.User), args.Error(1)
 }
 
+func (m *UserRepositoryMock) GetByParent(parentId string) ([]*models.User, error) {
+	if !hasExpectation(&m.Mock, "GetByParent") {
+		return nil, nil
+	}
+	args := m.Called(parentId)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]*models.User), args.Error(1)
+}
+
 func (m *UserRepositoryMock) GetByLoggedInBefore(t time.Time) ([]*models.User, error) {
 	args := m.Called(t)
 	if args.Get(0) == nil {

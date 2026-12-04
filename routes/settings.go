@@ -2,6 +2,7 @@ package routes
 
 import (
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -210,6 +211,12 @@ func (h *SettingsHandler) dispatchAction(action string) action {
 		return h.actionClearData
 	case "delete_account":
 		return h.actionDeleteUser
+	case "create_subuser":
+		return h.actionCreateSubUser
+	case "rename_subuser":
+		return h.actionRenameSubUser
+	case "delete_subuser":
+		return h.actionDeleteSubUser
 	case "generate_invite":
 		return h.actionGenerateInvite
 	case "update_unknown_projects":
@@ -917,6 +924,117 @@ func (h *SettingsHandler) actionDeleteUser(w http.ResponseWriter, r *http.Reques
 	return actionResult{-1, "", "", nil}
 }
 
+func (h *SettingsHandler) actionCreateSubUser(w http.ResponseWriter, r *http.Request) actionResult {
+	if h.config.IsDev() {
+		loadTemplates()
+	}
+
+	user := middlewares.GetPrincipal(r)
+	subUser, err := h.userSrvc.CreateSubUser(user, r.PostForm.Get("subuser_name"))
+	if err != nil {
+		return actionResult{http.StatusBadRequest, "", err.Error(), nil}
+	}
+
+	return actionResult{http.StatusOK, "sub-user created successfully", "", &map[string]interface{}{
+		"new_subuser_name": subUser.DisplayName(),
+	}}
+}
+
+func (h *SettingsHandler) actionRenameSubUser(w http.ResponseWriter, r *http.Request) actionResult {
+	if h.config.IsDev() {
+		loadTemplates()
+	}
+
+	user, subUser, err := h.resolveOwnedSubUser(r)
+	if err != nil {
+		return actionResult{http.StatusBadRequest, "", err.Error(), nil}
+	}
+
+	if _, err := h.userSrvc.RenameSubUser(user, subUser.ID, r.PostForm.Get("subuser_name")); err != nil {
+		return actionResult{http.StatusBadRequest, "", err.Error(), nil}
+	}
+
+	return actionResult{http.StatusOK, "sub-user renamed successfully", "", nil}
+}
+
+func (h *SettingsHandler) actionDeleteSubUser(w http.ResponseWriter, r *http.Request) actionResult {
+	if h.config.IsDev() {
+		loadTemplates()
+	}
+
+	_, subUser, err := h.resolveOwnedSubUser(r)
+	if err != nil {
+		return actionResult{http.StatusBadRequest, "", err.Error(), nil}
+	}
+
+	if err := h.purgeSubUser(subUser, r); err != nil {
+		conf.Log().Request(r).Error("failed to delete sub-user", "subUserId", subUser.ID, "error", err)
+		return actionResult{http.StatusInternalServerError, "", "failed to delete sub-user", nil}
+	}
+
+	return actionResult{http.StatusOK, "sub-user deleted successfully", "", nil}
+}
+
+// resolveOwnedSubUser loads the sub-user referenced by the request's `subuser_id`
+// form field and ensures it belongs to the currently logged-in user.
+func (h *SettingsHandler) resolveOwnedSubUser(r *http.Request) (*models.User, *models.User, error) {
+	user := middlewares.GetPrincipal(r)
+	subUserId := r.PostForm.Get("subuser_id")
+	if subUserId == "" {
+		return user, nil, errors.New("missing sub-user")
+	}
+	subUser, err := h.userSrvc.GetUserById(subUserId)
+	if err != nil {
+		return user, nil, errors.New("sub-user not found")
+	}
+	if subUser.ParentID != user.ID {
+		return user, nil, errors.New("sub-user does not belong to the current user")
+	}
+	return user, subUser, nil
+}
+
+// purgeSubUser removes a sub-user together with all of its associated data.
+// Deletion is done explicitly (rather than relying on foreign-key cascades) so that
+// it also works on SQLite, where cascades are not enforced.
+func (h *SettingsHandler) purgeSubUser(subUser *models.User, r *http.Request) error {
+	if err := h.summarySrvc.DeleteByUser(subUser.ID); err != nil {
+		return err
+	}
+	if err := h.durationSrvc.DeleteByUser(subUser); err != nil {
+		return err
+	}
+	if err := h.heartbeatSrvc.DeleteByUser(subUser); err != nil {
+		return err
+	}
+	if aliases, err := h.aliasSrvc.GetByUser(subUser.ID); err == nil && len(aliases) > 0 {
+		if err := h.aliasSrvc.DeleteMulti(aliases); err != nil {
+			return err
+		}
+	}
+	if labels, err := h.projectLabelSrvc.GetByUser(subUser.ID); err == nil {
+		for _, l := range labels {
+			if err := h.projectLabelSrvc.Delete(l); err != nil {
+				return err
+			}
+		}
+	}
+	if mappings, err := h.languageMappingSrvc.GetByUser(subUser.ID); err == nil {
+		for _, m := range mappings {
+			if err := h.languageMappingSrvc.Delete(m); err != nil {
+				return err
+			}
+		}
+	}
+	if keys, err := h.apiKeySrvc.GetByUser(subUser.ID); err == nil {
+		for _, k := range keys {
+			if err := h.apiKeySrvc.Delete(k); err != nil {
+				return err
+			}
+		}
+	}
+	return h.userSrvc.Delete(subUser)
+}
+
 func (h *SettingsHandler) actionGenerateInvite(w http.ResponseWriter, r *http.Request) actionResult {
 	if h.config.IsDev() {
 		loadTemplates()
@@ -1138,6 +1256,9 @@ func (h *SettingsHandler) actionWebAuthnDelete(w http.ResponseWriter, r *http.Re
 func (h *SettingsHandler) buildViewModel(r *http.Request, w http.ResponseWriter, args *map[string]interface{}) *view.SettingsViewModel {
 	user := middlewares.GetPrincipal(r)
 
+	// sub-users (private data spaces) owned by the current user
+	subUsers, _ := h.userSrvc.GetSubUsers(user.ID)
+
 	// mappings
 	mappings, _ := h.languageMappingSrvc.GetByUser(user.ID)
 
@@ -1295,6 +1416,7 @@ func (h *SettingsHandler) buildViewModel(r *http.Request, w http.ResponseWriter,
 		WebAuthnCredentials:   user.Credentials,
 		ReadmeCardCustomTitle: readmeCardTitle,
 		DisableWebAuthn:       h.config.Security.DisableWebAuthn,
+		SubUsers:              subUsers,
 	}
 
 	return routeutils.WithSessionMessages(vm, r, w)

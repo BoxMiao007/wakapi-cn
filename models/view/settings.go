@@ -21,6 +21,7 @@ type SettingsViewModel struct {
 	ApiKeys               []*SettingsApiKeys
 	WebAuthnCredentials   []*models.WebAuthnCredential
 	DisableWebAuthn       bool
+	SubUsers              []*models.User
 }
 
 type SettingsVMCombinedAlias struct {
@@ -42,6 +43,24 @@ type SettingsApiKeys struct {
 
 func (s *SettingsViewModel) SubscriptionsEnabled() bool {
 	return s.SubscriptionPrice != ""
+}
+
+// TimekeepSubUsers returns the user's sub-users which are marked as integration
+// data spaces (e.g. the single dedicated Timekeep data space).
+func (s *SettingsViewModel) TimekeepSubUsers() []*models.User {
+	subUsers := make([]*models.User, 0, len(s.SubUsers))
+	for _, subUser := range s.SubUsers {
+		if subUser.IntegrationMode {
+			subUsers = append(subUsers, subUser)
+		}
+	}
+	return subUsers
+}
+
+// HasTimekeepDataSpace reports whether the current account or any of its sub-users
+// is configured as an integration data space.
+func (s *SettingsViewModel) HasTimekeepDataSpace() bool {
+	return (s.User != nil && s.User.IntegrationMode) || len(s.TimekeepSubUsers()) > 0
 }
 
 func (s *SettingsViewModel) WithSuccess(m string) *SettingsViewModel {

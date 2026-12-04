@@ -110,7 +110,7 @@ func (srv *SummaryService) Aliased(from, to time.Time, user *models.User, f type
 
 	// Check cache (or skip for sub second-level date precision)
 	cacheKey := srv.getHash(from.String(), to.String(), user.ID, filters.Hash(), strconv.Itoa(int(requestedTimeout)), "--aliased")
-	if to.Truncate(time.Second).Equal(to) && from.Truncate(time.Second).Equal(from) {
+	if to.Truncate(time.Second).Equal(to) && from.Truncate(time.Second).Equal(from) && !user.IntegrationMode {
 		if item := srv.cache.Get(cacheKey); item != nil && !skipCache {
 			return item.Value().Sorted().InTZ(user.TZ()), nil
 		}
@@ -146,7 +146,9 @@ func (srv *SummaryService) Aliased(from, to time.Time, user *models.User, f type
 	summary.FillBy(models.SummaryProject, models.SummaryLabel) // first fill up labels from projects
 	summary.FillMissing()                                      // then, full up types which are entirely missing
 
-	if withDetails := filters != nil && filters.IsProjectDetails(); !withDetails {
+	// integration data spaces keep the per-program (entity) breakdown, because that is what
+	// their consumers query for; the regular summary path still omits it unless project details are requested
+	if withDetails := filters != nil && filters.IsProjectDetails(); !withDetails && !user.IntegrationMode {
 		summary.Branches = nil
 		summary.Entities = nil
 	}
@@ -169,8 +171,10 @@ func (srv *SummaryService) Retrieve(from, to time.Time, user *models.User, filte
 	// Filtered summaries or summaries at alternative timeouts are not persisted currently
 	// Special case: if (a) filters apply to only one entity type and (b) we're only interested in the summary items of that particular entity type,
 	// we can still fetch the persisted summary and drop all irrelevant parts from it
+	// Integration data spaces are always recomputed, because persisted summaries do not contain
+	// the per-entity (per-program) breakdown that these summaries are expected to provide.
 	requiresFiltering := filters != nil && !filters.IsEmpty() && (filters.CountDistinctTypes() > 1 || !filters.SelectFilteredOnly)
-	mustRecompute := requiresFiltering || requestedTimeout != user.HeartbeatsTimeout()
+	mustRecompute := requiresFiltering || requestedTimeout != user.HeartbeatsTimeout() || user.IntegrationMode
 
 	if !mustRecompute {
 		// Get all already existing, pre-generated summaries that fall into the requested interval
@@ -231,6 +235,10 @@ func (srv *SummaryService) Summarize(from, to time.Time, user *models.User, filt
 	types := models.PersistedSummaryTypes()
 	if filters != nil && filters.IsProjectDetails() {
 		types = append(types, models.SummaryBranch)
+		types = append(types, models.SummaryEntity)
+	} else if user.IntegrationMode {
+		// per-program (entity) durations are only persisted as part of the raw durations,
+		// so integration data spaces aggregate them into their summaries at query time
 		types = append(types, models.SummaryEntity)
 	}
 

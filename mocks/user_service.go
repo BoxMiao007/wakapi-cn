@@ -6,6 +6,18 @@ import (
 	"github.com/muety/wakapi/models"
 )
 
+// hasExpectation reports whether an expectation for the given method has been
+// registered. It lets newly added interface methods fall back to zero values in
+// tests that predate them, instead of panicking on an "unexpected call".
+func hasExpectation(m *mock.Mock, method string) bool {
+	for _, call := range m.ExpectedCalls {
+		if call.Method == method {
+			return true
+		}
+	}
+	return false
+}
+
 type UserServiceMock struct {
 	mock.Mock
 }
@@ -156,4 +168,37 @@ func (m *UserServiceMock) FlushCache() {
 
 func (m *UserServiceMock) FlushUserCache(s string) {
 	m.Called(s)
+}
+
+func (m *UserServiceMock) GetSubUsers(parentId string) ([]*models.User, error) {
+	if !hasExpectation(&m.Mock, "GetSubUsers") {
+		return nil, nil
+	}
+	args := m.Called(parentId)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]*models.User), args.Error(1)
+}
+
+func (m *UserServiceMock) CreateSubUser(parent *models.User, nickname string) (*models.User, error) {
+	if !hasExpectation(&m.Mock, "CreateSubUser") {
+		return nil, nil
+	}
+	args := m.Called(parent, nickname)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*models.User), args.Error(1)
+}
+
+func (m *UserServiceMock) RenameSubUser(parent *models.User, subUserId, nickname string) (*models.User, error) {
+	if !hasExpectation(&m.Mock, "RenameSubUser") {
+		return nil, nil
+	}
+	args := m.Called(parent, subUserId, nickname)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*models.User), args.Error(1)
 }

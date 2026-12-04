@@ -95,7 +95,9 @@ func (srv *DurationService) Get(from, to time.Time, user *models.User, filters *
 	// while durations themselves store the interval (aka. heartbeats timeout) they were computed for, we currently don't support actually storing durations at different intervals
 	// if an interval different from the user's preference is requested, recompute durations live from heartbeats and skip cache
 	effectiveTimeout := getEffectiveTimeout(user, customTimeout)
-	skipCache = skipCache || effectiveTimeout != user.HeartbeatsTimeout() || filters.IsProjectDetails() // related: https://github.com/muety/wakapi/issues/876
+	// Integration data spaces must always be recomputed: cached durations may have been
+	// produced by the normal global-latest algorithm before the integration flag was set.
+	skipCache = skipCache || effectiveTimeout != user.HeartbeatsTimeout() || filters.IsProjectDetails() || user.IntegrationMode // related: https://github.com/muety/wakapi/issues/876
 
 	// recompute live
 	if skipCache {
@@ -265,6 +267,13 @@ func (srv *DurationService) getLive(from, to time.Time, user *models.User, inter
 		return nil, err
 	}
 
+	// integration data spaces (e.g. Timekeep) track every program (entity) on its own timeline
+	// and therefore need durations to be computed per entity. This implies that the entity must
+	// be part of the group hash, even if the caller did not ask for project details.
+	if user.IntegrationMode {
+		includeEntities = true
+	}
+
 	// Aggregation
 	// The below logic is approximately (no filtering, no "same day"-check) equivalent to the SQL query at scripts/aggregate_durations_mysql.sql.
 	// A Postgres-compatible script was contributed by @cwilby and is available at scripts/aggregate_durations_postgres.sql
@@ -272,6 +281,9 @@ func (srv *DurationService) getLive(from, to time.Time, user *models.User, inter
 	// adding a distinction here to use pure-sql aggregation for MySQL and Postgres, and traditional, programmatic aggregation for all other databases.
 	var count int
 	var latest *models.Duration
+	// in integration mode, the "previous" duration is tracked per entity instead of globally,
+	// so that concurrently reporting programs each accumulate their own wall-clock time
+	latestByEntity := make(map[string]*models.Duration)
 
 	mapping := make(map[string][]*models.Duration)
 	entityDurations := make(map[tuple.Tuple2[string, string]]time.Duration)
@@ -292,29 +304,46 @@ func (srv *DurationService) getLive(from, to time.Time, user *models.User, inter
 			mapping[d1.GroupHash] = []*models.Duration{}
 		}
 
-		// first heartbeat
-		if latest == nil {
+		// determine the previous duration to continue: the global latest one by default,
+		// or the latest one of the same entity in integration mode
+		var previous *models.Duration
+		if user.IntegrationMode {
+			previous = latestByEntity[d1.Entity]
+		} else {
+			previous = latest
+		}
+
+		// first heartbeat (overall or of this entity)
+		if previous == nil {
 			mapping[d1.GroupHash] = append(mapping[d1.GroupHash], d1)
-			latest = d1
+			if user.IntegrationMode {
+				latestByEntity[d1.Entity] = d1
+			} else {
+				latest = d1
+			}
 			continue
 		}
 
 		// Skip heartbeats that span across two adjacent summaries (assuming there are no more than 1 summary per day).
 		// This is relevant to prevent the time difference between generating summaries from raw heartbeats and aggregating pre-generated summaries.
 		// For the latter case, the very last heartbeat of a day won't be counted, so we don't want to count it here either
-		sameDay := datetime.BeginOfDay(d1.Time.T().In(user.TZ())).Equal(datetime.BeginOfDay(latest.Time.T().In(user.TZ())))
-		dur := condition.Ternary[bool, time.Duration](sameDay, d1.Time.T().Sub(latest.Time.T().Add(latest.Duration)), 0)
-		latest.Duration += condition.Ternary[bool, time.Duration](dur < heartbeatsTimeout, dur, heartbeatPadding)
+		sameDay := datetime.BeginOfDay(d1.Time.T().In(user.TZ())).Equal(datetime.BeginOfDay(previous.Time.T().In(user.TZ())))
+		dur := condition.Ternary[bool, time.Duration](sameDay, d1.Time.T().Sub(previous.Time.T().Add(previous.Duration)), 0)
+		previous.Duration += condition.Ternary[bool, time.Duration](dur < heartbeatsTimeout, dur, heartbeatPadding)
 
 		// Start new "group" if:
 		// (a) heartbeats were too far apart each other or,
 		// (b) they are of a different entity or,
 		// (c) they span across two days
-		if dur >= heartbeatsTimeout || latest.GroupHash != d1.GroupHash || !sameDay {
+		if dur >= heartbeatsTimeout || previous.GroupHash != d1.GroupHash || !sameDay {
 			mapping[d1.GroupHash] = append(mapping[d1.GroupHash], d1)
-			latest = d1
+			if user.IntegrationMode {
+				latestByEntity[d1.Entity] = d1
+			} else {
+				latest = d1
+			}
 		} else {
-			latest.NumHeartbeats++
+			previous.NumHeartbeats++
 			// TODO: think about how to fix this properly
 			// Problem: we don't consider entities (aka. file names) when distinguishing between durations, that is, in other words,
 			// durations essentially aggregate heartbeats by (a) by time (squash all heartbeats within <heartbeatsTimeout> and (b) by entity.
@@ -322,7 +351,9 @@ func (srv *DurationService) getLive(from, to time.Time, user *models.User, inter
 			// As a heuristic, for each duration we keep the file (entity) that was "most prominent" (i.e. was coded on most) with the duration.
 			// However, when you code for 10 minutes straight, where you work 6 minutes on file A and 4 minutes on file B, the latter still won't show up in the summary at all.
 			// This is a tricky trade-off, because if we changed durations to respect entities as well, we'd end up with much higher cardinality, thus much less "compression" in comparison to raw heartbeats and thus higher compute- and storage load.
-			latest = updateDurationEntity(latest, h, entityDurations) // dirty hack
+			if !user.IntegrationMode { // integration durations are per entity anyway, so no need for the "most prominent entity" heuristic
+				latest = updateDurationEntity(previous, h, entityDurations) // dirty hack
+			}
 		}
 
 		count++

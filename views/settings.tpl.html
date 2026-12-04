@@ -58,6 +58,9 @@
             <li class="font-semibold text-2xl" v-bind:class="{ 'text-foreground': isActive('api_keys'), 'hover:text-secondary': !isActive('api_keys') }">
                 <a href="settings#api_keys" @click="updateTab">API Keys</a>
             </li>
+            <li class="font-semibold text-2xl" v-bind:class="{ 'text-foreground': isActive('subusers'), 'hover:text-secondary': !isActive('subusers') }">
+                <a href="settings#subusers" @click="updateTab">Sub-users</a>
+            </li>
             <li class="font-semibold text-2xl" v-bind:class="{ 'text-foreground': isActive('danger_zone'), 'hover:text-secondary': !isActive('danger_zone') }">
                 <a href="settings#danger_zone" @click="updateTab">Danger Zone</a>
             </li>
@@ -804,6 +807,44 @@
                 <input type="hidden" name="use_legacy_importer" id="use_legacy_importer">
             </form>
 
+            <div class="w-full lg:w-3/4" id="timekeep-integration">
+                <div class="flex flex-wrap md:flex-nowrap mb-8 gap-x-4">
+                    <div class="w-full md:w-1/2 mb-4 md:mb-0 inline-block">
+                        <label class="font-semibold text-foreground text-lg">Timekeep</label>
+                        <span class="block text-sm text-muted">
+                            Timekeep is a dedicated integration data space for tracking application usage. Use exactly one dedicated sub-user for Timekeep, not one sub-user per program. All programs report into that single data space, where each program's time is tracked separately.<br><br>
+                            Use the <a class="link" href="settings#subusers">Sub-users</a> page to create one dedicated sub-user, then paste its API key into Timekeep's Wakapi configuration.<br><br>
+                            Endpoint: <span class="text-xs font-mono">POST {{ getPublicUrl }}/api/integrations/timekeep/heartbeat</span><br><br>
+                            This integration is independent of the WakaTime relay above. Normal heartbeats sent to Wakapi's regular <span class="text-xs font-mono">/api/heartbeat</span> endpoint, normal WakaTime users and other data spaces are not affected.
+                        </span>
+                    </div>
+                    <div class="w-full md:w-1/2">
+                        <span class="block text-sm text-muted mb-2">Status:
+                            {{ if .HasTimekeepDataSpace }}<span class="font-semibold text-green-500">Active</span>{{ else }}<span class="font-semibold text-red-500">Not configured</span>{{ end }}
+                        </span>
+                        {{ if .HasTimekeepDataSpace }}
+                        <span class="block text-sm text-muted mb-2">Timekeep data spaces</span>
+                        {{ if .User.IntegrationMode }}
+                        <div class="flex gap-2 items-center mb-2">
+                            <span class="text-foreground text-sm w-24 shrink-0">{{ .User.DisplayName }}</span>
+                            <input type="text" readonly class="bg-transparent text-muted font-mono text-xs w-full" id="timekeep-current-key" value="{{ .User.ApiKey }}">
+                            <button type="button" class="py-2 px-3 rounded bg-card hover:bg-focused text-sm shrink-0" title="Copy API Key" onclick="copyTextById('timekeep-current-key', event)">Copy</button>
+                        </div>
+                        {{ end }}
+                        {{ range $Sub := .TimekeepSubUsers }}
+                        <div class="flex gap-2 items-center mb-2">
+                            <span class="text-foreground text-sm w-24 shrink-0">{{ $Sub.DisplayName }}</span>
+                            <input type="text" readonly class="bg-transparent text-muted font-mono text-xs w-full" id="timekeep-subuser-key-{{ $Sub.ID }}" value="{{ $Sub.ApiKey }}">
+                            <button type="button" class="py-2 px-3 rounded bg-card hover:bg-focused text-sm shrink-0" title="Copy API Key" onclick="copyTextById('timekeep-subuser-key-{{ $Sub.ID }}', event)">Copy</button>
+                        </div>
+                        {{ end }}
+                        {{ else }}
+                        <span class="block text-sm text-muted">No Timekeep data space yet. Use the <a class="link" href="settings#subusers">Sub-users</a> page to create one, then send its first heartbeat to the endpoint above to activate it. Do not create one sub-user per program.</span>
+                        {{ end }}
+                    </div>
+                </div>
+            </div>
+
             <div class="w-full lg:w-3/4">
                 <hr class="border-t border-focused mb-4">
             </div>
@@ -1053,6 +1094,62 @@
                     {{ end }}
                     </tbody>
                 </table>
+            </div>
+        </div>
+
+        <div v-cloak id="subusers" class="tab flex flex-col space-y-4" v-if="isActive('subusers')">
+            <div class="w-full lg:w-3/4">
+                <span class="font-semibold text-foreground text-lg">Sub-users</span>
+                <span class="block text-sm text-muted mb-4">
+                    Sub-users are private data spaces under your account. Each one has its own API key for reporting and keeps its own statistics, without needing a separate login. Use the "Data Space" switcher in the top bar to view their data.
+                </span>
+                <form action="" method="post" class="flex gap-2 items-center mb-8">
+                    <input type="hidden" name="action" value="create_subuser">
+                    <input class="appearance-none bg-card text-foreground outline-none rounded py-2 px-4 focus:bg-focused"
+                           type="text" id="subuser-name-new" name="subuser_name" placeholder="Sub-user name" minlength="1" maxlength="64" required>
+                    <button type="submit" class="btn-primary">Create</button>
+                </form>
+            </div>
+
+            <div class="w-full lg:w-3/4">
+                <span class="flex font-semibold text-foreground text-lg mb-2">Your sub-users</span>
+                {{ if .SubUsers }}
+                <table class="w-full">
+                    <thead>
+                    <tr>
+                        <th class="text-left py-2 text-muted w-1/5">Name</th>
+                        <th class="text-left py-2 text-muted w-1/2">API Key</th>
+                        <th class="text-center py-2 text-muted">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {{ range $i, $Sub := .SubUsers }}
+                    <tr>
+                        <td class="py-2 text-foreground align-middle">{{ $Sub.DisplayName }}</td>
+                        <td class="py-2 align-middle">
+                            <input type="text" readonly class="bg-transparent text-muted font-mono text-sm w-full" id="subuser-key-{{ $Sub.ID }}" value="{{ $Sub.ApiKey }}">
+                        </td>
+                        <td class="py-2 text-center align-middle">
+                            <button type="button" class="py-2 px-3 rounded bg-card hover:bg-focused text-sm" title="Copy API Key" onclick="copyTextById('subuser-key-{{ $Sub.ID }}', event)">Copy</button>
+                            <form action="" method="post" class="inline-flex gap-1 items-center ml-2">
+                                <input type="hidden" name="action" value="rename_subuser">
+                                <input type="hidden" name="subuser_id" value="{{ $Sub.ID }}">
+                                <input type="text" name="subuser_name" value="{{ $Sub.Nickname }}" class="appearance-none bg-card text-foreground outline-none rounded py-1 px-2 text-sm w-28" required>
+                                <button type="submit" class="py-1 px-3 rounded bg-card hover:bg-focused text-sm" title="Rename">Rename</button>
+                            </form>
+                            <form action="" method="post" class="inline" onsubmit="return confirm('确定要删除该子用户及其全部数据吗？此操作无法撤销。')">
+                                <input type="hidden" name="action" value="delete_subuser">
+                                <input type="hidden" name="subuser_id" value="{{ $Sub.ID }}">
+                                <button type="submit" class="py-2 px-4 rounded bg-card hover:bg-focused text-danger text-sm" title="Delete sub-user">✕</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {{ end }}
+                    </tbody>
+                </table>
+                {{ else }}
+                <span class="block text-sm text-muted">No sub-users yet.</span>
+                {{ end }}
             </div>
         </div>
 

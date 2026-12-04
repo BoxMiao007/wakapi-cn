@@ -63,7 +63,9 @@ func (h *ActivityApiHandler) GetActivityChart(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	if authorizedUser == nil || authorizedUser.ID != requestedUser.ID {
+	isOwner := authorizedUser != nil && (authorizedUser.ID == requestedUser.ID ||
+		(requestedUser.ParentID != "" && requestedUser.ParentID == authorizedUser.ID))
+	if !isOwner {
 		if !requestedUser.ShareActivityChart {
 			w.WriteHeader(http.StatusForbidden)
 			return

@@ -257,6 +257,88 @@ func (srv *UserService) GetAllByLeaderboard(leaderboardEnabled bool) ([]*models.
 	return srv.repository.GetAllByLeaderboard(leaderboardEnabled)
 }
 
+// GetSubUsers returns all sub-users owned by the given main user.
+func (srv *UserService) GetSubUsers(parentId string) ([]*models.User, error) {
+	if parentId == "" {
+		return nil, errors.New("parent id must not be empty")
+	}
+	return srv.repository.GetByParent(parentId)
+}
+
+// CreateSubUser creates a new sub-user (private data space) under the given main user.
+// Sub-users never get a usable password and therefore cannot log in.
+func (srv *UserService) CreateSubUser(parent *models.User, nickname string) (*models.User, error) {
+	if parent == nil || parent.ID == "" {
+		return nil, errors.New("invalid parent user")
+	}
+
+	nickname = strings.TrimSpace(nickname)
+	if !models.ValidateUsername(nickname) {
+		return nil, errors.New("invalid sub-user name")
+	}
+
+	if existing, err := srv.repository.GetByParent(parent.ID); err == nil {
+		for _, u := range existing {
+			if strings.EqualFold(u.Nickname, nickname) {
+				return nil, errors.New("a sub-user with this name already exists")
+			}
+		}
+	}
+
+	// random password that is never revealed, so the account cannot be used to log in
+	passwordHash, err := utils.HashPassword(uuid.NewV4().String(), srv.config.Security.PasswordSalt)
+	if err != nil {
+		return nil, err
+	}
+
+	subUser := &models.User{
+		ID:         uuid.NewV4().String(),
+		ParentID:   parent.ID,
+		Nickname:   nickname,
+		ApiKey:     uuid.NewV4().String(),
+		Password:   passwordHash,
+		WebauthnID: uuid.NewV4().String(),
+		AuthType:   "local",
+	}
+
+	created, _, err := srv.repository.InsertOrGet(subUser)
+	if err != nil {
+		return nil, err
+	}
+	return created, nil
+}
+
+// RenameSubUser changes the display name of a sub-user owned by the given main user.
+func (srv *UserService) RenameSubUser(parent *models.User, subUserId string, nickname string) (*models.User, error) {
+	if parent == nil || parent.ID == "" {
+		return nil, errors.New("invalid parent user")
+	}
+
+	subUser, err := srv.repository.FindOne(models.User{ID: subUserId})
+	if err != nil {
+		return nil, err
+	}
+	if subUser.ParentID != parent.ID {
+		return nil, errors.New("sub-user does not belong to the current user")
+	}
+
+	nickname = strings.TrimSpace(nickname)
+	if !models.ValidateUsername(nickname) {
+		return nil, errors.New("invalid sub-user name")
+	}
+
+	if existing, err := srv.repository.GetByParent(parent.ID); err == nil {
+		for _, u := range existing {
+			if u.ID != subUserId && strings.EqualFold(u.Nickname, nickname) {
+				return nil, errors.New("a sub-user with this name already exists")
+			}
+		}
+	}
+
+	srv.FlushUserCache(subUserId)
+	return srv.repository.UpdateField(subUser, "nickname", nickname)
+}
+
 func (srv *UserService) GetActive(exact bool) ([]*models.User, error) {
 	minDate := time.Now().AddDate(0, 0, -1*srv.config.App.InactiveDays)
 	if !exact {

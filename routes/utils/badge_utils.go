@@ -24,7 +24,10 @@ func init() {
 }
 
 func GetBadgeParams(reqPath string, authorizedUser, requestedUser *models.User) (*models.KeyedInterval, *models.Filters, error) {
-	isSameUser := authorizedUser != nil && authorizedUser.ID == requestedUser.ID
+	// The owner of a sub-user may view that sub-user's badges just like their own,
+	// while everybody else still has to rely on the public sharing settings.
+	isSameUser := authorizedUser != nil && (authorizedUser.ID == requestedUser.ID ||
+		(requestedUser.ParentID != "" && requestedUser.ParentID == authorizedUser.ID))
 
 	var filterEntity, filterKey string
 	if groups := entityFilterReg.FindStringSubmatch(reqPath); len(groups) > 2 {

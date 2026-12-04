@@ -37,6 +37,7 @@ func (h *ProjectsHandler) RegisterRoutes(router chi.Router) {
 			WithRedirectTarget(defaultErrorRedirectTarget()).
 			WithRedirectErrorMessage("unauthorized").Handler,
 	)
+	r.Use(middlewares.NewSubUserMiddleware(h.userService).Handler)
 	r.Get("/", h.GetIndex)
 
 	router.Mount("/projects", r)
