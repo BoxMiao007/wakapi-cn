@@ -1127,11 +1127,11 @@
                                     <button type="button" class="btn-default btn-small shrink-0 whitespace-nowrap" style="background: transparent" title="Copy API Key" onclick="copyTextById('subuser-key-{{ $Sub.ID }}', event)">Copy</button>
                                 </div>
                             <div class="flex items-center shrink-0 whitespace-nowrap" style="gap: 8px; margin-left: auto">
-                                <button type="button" class="btn-default btn-small whitespace-nowrap" onclick="var d=document.getElementById('subuser-rename-{{ $Sub.ID }}'); d.open=!d.open; if(d.open){d.querySelector('input[name=subuser_name]').focus()}">Rename</button>
+                                <button type="button" class="btn-primary btn-small whitespace-nowrap" onclick="var d=document.getElementById('subuser-rename-{{ $Sub.ID }}'); d.open=!d.open; if(d.open){d.querySelector('input[name=subuser_name]').focus()}">Rename</button>
                                 <form action="" method="post" onsubmit="return confirm('确定要清空该子用户的统计数据吗？子用户与其 API 密钥会保留，此操作无法撤销。')">
                                     <input type="hidden" name="action" value="clear_subuser_data">
                                     <input type="hidden" name="subuser_id" value="{{ $Sub.ID }}">
-                                    <button type="submit" class="btn-default btn-small whitespace-nowrap">Clear data</button>
+                                    <button type="submit" class="btn-primary btn-small whitespace-nowrap">Clear data</button>
                                 </form>
                                 <form action="" method="post" onsubmit="return confirm('确定要删除该子用户及其全部数据吗？此操作无法撤销。')">
                                     <input type="hidden" name="action" value="delete_subuser">
