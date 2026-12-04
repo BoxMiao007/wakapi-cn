@@ -22,6 +22,10 @@ type SettingsViewModel struct {
 	WebAuthnCredentials   []*models.WebAuthnCredential
 	DisableWebAuthn       bool
 	SubUsers              []*models.User
+	// ActiveSubUser is the sub-user whose data space the current browser session is
+	// viewing, or nil when the main data space is active. Settings pages always act on
+	// the logged-in main account, so destructive actions must warn about this mismatch.
+	ActiveSubUser *models.User
 }
 
 type SettingsVMCombinedAlias struct {

@@ -756,6 +756,9 @@
     "sub-user does not belong to the current user": "子用户不属于当前用户",
     "missing sub-user": "缺少子用户",
     "failed to delete sub-user": "删除子用户失败",
-    "invalid parent user": "无效的主用户"
+    "invalid parent user": "无效的主用户",
+    "You are viewing a sub-user data space. The actions below apply to your main account only and will not affect that sub-user.": "当前正在查看子用户的数据空间。以下操作仅作用于你的主账号，不会影响该子用户。",
+    "you are viewing a sub-user data space, switch back to your main data space to clear its data": "当前正在查看子用户的数据空间，请先切换回主数据空间再清空数据",
+    "sub-user data cleared successfully": "子用户数据已清空"
   }
 }

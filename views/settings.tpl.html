@@ -1137,6 +1137,11 @@
                                 <input type="text" name="subuser_name" value="{{ $Sub.Nickname }}" class="appearance-none bg-card text-foreground outline-none rounded py-1 px-2 text-sm w-28" required>
                                 <button type="submit" class="py-1 px-3 rounded bg-card hover:bg-focused text-sm" title="Rename">Rename</button>
                             </form>
+                            <form action="" method="post" class="inline" onsubmit="return confirm('确定要清空该子用户的统计数据吗？子用户与其 API 密钥会保留，此操作无法撤销。')">
+                                <input type="hidden" name="action" value="clear_subuser_data">
+                                <input type="hidden" name="subuser_id" value="{{ $Sub.ID }}">
+                                <button type="submit" class="py-2 px-3 rounded bg-card hover:bg-focused text-sm" title="Clear data">Clear</button>
+                            </form>
                             <form action="" method="post" class="inline" onsubmit="return confirm('确定要删除该子用户及其全部数据吗？此操作无法撤销。')">
                                 <input type="hidden" name="action" value="delete_subuser">
                                 <input type="hidden" name="subuser_id" value="{{ $Sub.ID }}">
@@ -1154,6 +1159,13 @@
         </div>
 
         <div v-cloak id="danger_zone" class="tab flex flex-col space-y-4" v-if="isActive('danger_zone')">
+            {{ if .ActiveSubUser }}
+            <div class="w-full lg:w-3/4 rounded bg-card p-4 border-l-4 border-danger">
+                <span class="block text-sm text-danger">
+                    You are viewing a sub-user data space. The actions below apply to your main account only and will not affect that sub-user.
+                </span>
+            </div>
+            {{ end }}
             <div class="w-full lg:w-3/4">
                 <form action="" method="post" class="flex mb-8" id="form-regenerate-summaries">
                     <input type="hidden" name="action" value="regenerate_summaries">

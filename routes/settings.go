@@ -217,6 +217,8 @@ func (h *SettingsHandler) dispatchAction(action string) action {
 		return h.actionRenameSubUser
 	case "delete_subuser":
 		return h.actionDeleteSubUser
+	case "clear_subuser_data":
+		return h.actionClearSubUserData
 	case "generate_invite":
 		return h.actionGenerateInvite
 	case "update_unknown_projects":
@@ -874,6 +876,13 @@ func (h *SettingsHandler) actionClearData(w http.ResponseWriter, r *http.Request
 		loadTemplates()
 	}
 
+	// Settings always act on the logged-in main account, even while a sub-user's data
+	// space is being viewed in the top bar. Refuse instead of silently wiping the main
+	// account's data, which is not what the user expects in that situation.
+	if subUser := h.activeSubUser(r); subUser != nil {
+		return actionResult{http.StatusBadRequest, "", "you are viewing a sub-user data space, switch back to your main data space to clear its data", nil}
+	}
+
 	user := middlewares.GetPrincipal(r)
 	slog.Info("user requested to delete all data", "userID", user.ID)
 
@@ -882,24 +891,56 @@ func (h *SettingsHandler) actionClearData(w http.ResponseWriter, r *http.Request
 	}
 
 	go func(user *models.User, r *http.Request) {
-		slog.Info("deleting summaries for user", "userID", user.ID)
 		defer h.toggleAggregationLock(user.ID, false)
-		if err := h.summarySrvc.DeleteByUser(user.ID); err != nil {
-			conf.Log().Request(r).Error("failed to clear summaries", "error", err)
-		}
-
-		slog.Info("deleting durations for user", "userID", user.ID)
-		if err := h.durationSrvc.DeleteByUser(user); err != nil {
-			conf.Log().Request(r).Error("failed to clear durations", "error", err)
-		}
-
-		slog.Info("deleting heartbeats for user", "userID", user.ID)
-		if err := h.heartbeatSrvc.DeleteByUser(user); err != nil {
-			conf.Log().Request(r).Error("failed to clear heartbeats", "error", err)
-		}
+		h.clearUserData(user, r)
 	}(user, r)
 
 	return actionResult{http.StatusAccepted, "deletion in progress, this may take a couple of seconds", "", nil}
+}
+
+// actionClearSubUserData wipes the time-tracking data of a single sub-user while keeping
+// the sub-user itself intact, so that its API key and settings survive the cleanup.
+func (h *SettingsHandler) actionClearSubUserData(w http.ResponseWriter, r *http.Request) actionResult {
+	if h.config.IsDev() {
+		loadTemplates()
+	}
+
+	_, subUser, err := h.resolveOwnedSubUser(r)
+	if err != nil {
+		return actionResult{http.StatusBadRequest, "", err.Error(), nil}
+	}
+
+	if !h.tryLockAggregation(subUser.ID) {
+		return actionResult{http.StatusConflict, "", "data deletion for this user is already in progress, try again later", nil}
+	}
+
+	go func(subUser *models.User, r *http.Request) {
+		defer h.toggleAggregationLock(subUser.ID, false)
+		slog.Info("user requested to delete all data of sub-user", "subUserID", subUser.ID)
+		h.clearUserData(subUser, r)
+	}(subUser, r)
+
+	return actionResult{http.StatusAccepted, "deletion in progress, this may take a couple of seconds", "", nil}
+}
+
+// clearUserData deletes all time-tracking data (summaries, durations and heartbeats) of
+// the given user, but keeps the user account itself. Errors are logged per data type so
+// that a single failing type does not prevent the remaining ones from being cleared.
+func (h *SettingsHandler) clearUserData(user *models.User, r *http.Request) {
+	slog.Info("deleting summaries for user", "userID", user.ID)
+	if err := h.summarySrvc.DeleteByUser(user.ID); err != nil {
+		conf.Log().Request(r).Error("failed to clear summaries", "userID", user.ID, "error", err)
+	}
+
+	slog.Info("deleting durations for user", "userID", user.ID)
+	if err := h.durationSrvc.DeleteByUser(user); err != nil {
+		conf.Log().Request(r).Error("failed to clear durations", "userID", user.ID, "error", err)
+	}
+
+	slog.Info("deleting heartbeats for user", "userID", user.ID)
+	if err := h.heartbeatSrvc.DeleteByUser(user); err != nil {
+		conf.Log().Request(r).Error("failed to clear heartbeats", "userID", user.ID, "error", err)
+	}
 }
 
 func (h *SettingsHandler) actionDeleteUser(w http.ResponseWriter, r *http.Request) actionResult {
@@ -991,6 +1032,28 @@ func (h *SettingsHandler) resolveOwnedSubUser(r *http.Request) (*models.User, *m
 		return user, nil, errors.New("sub-user does not belong to the current user")
 	}
 	return user, subUser, nil
+}
+
+// activeSubUser returns the sub-user whose data space the current browser session is
+// viewing, or nil when the main data space is active. It mirrors the swap performed by
+// middlewares.SubUserMiddleware, which is intentionally not applied to the settings
+// routes (sub-users have no login of their own), so settings pages must resolve it here.
+func (h *SettingsHandler) activeSubUser(r *http.Request) *models.User {
+	principal := middlewares.GetPrincipal(r)
+	if principal == nil || principal.ParentID != "" {
+		return nil
+	}
+
+	cookie, err := r.Cookie(middlewares.SubUserCookieKey)
+	if err != nil || cookie.Value == "" || cookie.Value == principal.ID {
+		return nil
+	}
+
+	subUser, err := h.userSrvc.GetUserById(cookie.Value)
+	if err != nil || subUser.ParentID != principal.ID {
+		return nil
+	}
+	return subUser
 }
 
 // purgeSubUser removes a sub-user together with all of its associated data.
@@ -1417,6 +1480,7 @@ func (h *SettingsHandler) buildViewModel(r *http.Request, w http.ResponseWriter,
 		ReadmeCardCustomTitle: readmeCardTitle,
 		DisableWebAuthn:       h.config.Security.DisableWebAuthn,
 		SubUsers:              subUsers,
+		ActiveSubUser:         h.activeSubUser(r),
 	}
 
 	return routeutils.WithSessionMessages(vm, r, w)
