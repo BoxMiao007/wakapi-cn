@@ -15,6 +15,15 @@ function copyApiKey(event) {
     event.stopPropagation()
 }
 
+function copyTextById(id, event) {
+    const el = document.getElementById(id)
+    if (!el) return
+    el.select()
+    el.setSelectionRange(0, 9999)
+    document.execCommand('copy')
+    event.stopPropagation()
+}
+
 window.addEventListener('load', () => {
     const baseUrl = location.href.substring(0, location.href.lastIndexOf('/'))
     document.querySelectorAll('.with-url-src').forEach(e => {

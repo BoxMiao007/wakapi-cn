@@ -48,6 +48,7 @@ func (h *SummaryHandler) RegisterRoutes(router chi.Router) {
 		WithRedirectTarget(defaultErrorRedirectTarget()).
 		WithRedirectErrorMessage("unauthorized").Handler,
 	)
+	r.Use(middlewares.NewSubUserMiddleware(h.userSrvc).Handler)
 	r.Get("/", h.GetIndex)
 
 	router.Mount("/summary", r)

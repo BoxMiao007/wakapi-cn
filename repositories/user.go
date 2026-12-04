@@ -61,7 +61,9 @@ func (r *UserRepository) GetMany(ids []string) ([]*models.User, error) {
 
 func (r *UserRepository) GetAllByReports(reportsEnabled bool) ([]*models.User, error) {
 	var users []*models.User
-	if err := r.db.Where(&models.User{ReportsWeekly: reportsEnabled}).Find(&users).Error; err != nil {
+	if err := r.db.
+		Where("reports_weekly = ? AND (parent_id = ? OR parent_id IS NULL)", reportsEnabled, "").
+		Find(&users).Error; err != nil {
 		return nil, err
 	}
 	return users, nil
@@ -69,7 +71,22 @@ func (r *UserRepository) GetAllByReports(reportsEnabled bool) ([]*models.User, e
 
 func (r *UserRepository) GetAllByLeaderboard(leaderboardEnabled bool) ([]*models.User, error) {
 	var users []*models.User
-	if err := r.db.Where(&models.User{PublicLeaderboard: leaderboardEnabled}).Find(&users).Error; err != nil {
+	// sub-users are private data spaces and must never appear on public leaderboards
+	if err := r.db.
+		Where("public_leaderboard = ? AND (parent_id = ? OR parent_id IS NULL)", leaderboardEnabled, "").
+		Find(&users).Error; err != nil {
+		return nil, err
+	}
+	return users, nil
+}
+
+// GetByParent returns all sub-users owned by the given main user.
+func (r *UserRepository) GetByParent(parentId string) ([]*models.User, error) {
+	var users []*models.User
+	if err := r.db.
+		Where("parent_id = ?", parentId).
+		Order("nickname asc").
+		Find(&users).Error; err != nil {
 		return nil, err
 	}
 	return users, nil

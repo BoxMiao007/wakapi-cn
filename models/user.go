@@ -29,6 +29,8 @@ func init() {
 type User struct {
 	ID                     string                `json:"id" gorm:"primary_key"`
 	ApiKey                 string                `json:"api_key" gorm:"unique; default:NULL"`
+	ParentID               string                `json:"parent_id" gorm:"size:255;default:'';index"` // id of the owning (main) user; empty for top-level accounts
+	Nickname               string                `json:"nickname" gorm:"size:255;default:''"`        // display name, mainly used by sub-users
 	Email                  string                `json:"email" gorm:"uniqueIndex:idx_user_email;size:255;default:null"`
 	Location               string                `json:"location"`
 	StartOfWeek            int                   `json:"start_of_week" gorm:"default:1"`
@@ -137,6 +139,22 @@ func SignupFromOidcIdToken(idToken *conf.IdTokenPayload) *Signup {
 }
 
 func (u *User) Identity() string {
+	return u.ID
+}
+
+// IsSubUser reports whether this user is a sub-user (a private data space) owned by another user.
+func (u *User) IsSubUser() bool {
+	return u != nil && u.ParentID != ""
+}
+
+// DisplayName returns the human-friendly name of a user: sub-users show their nickname, everyone else the id.
+func (u *User) DisplayName() string {
+	if u == nil {
+		return ""
+	}
+	if u.ParentID != "" && u.Nickname != "" {
+		return u.Nickname
+	}
 	return u.ID
 }
 
