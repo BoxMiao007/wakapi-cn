@@ -1117,36 +1117,42 @@
                 <table class="w-full">
                     <thead>
                     <tr>
-                        <th class="text-left py-2 text-muted w-1/5">Name</th>
-                        <th class="text-left py-2 text-muted w-1/2">API Key</th>
-                        <th class="text-center py-2 text-muted">Actions</th>
+                        <th class="text-left py-2 text-muted w-1/3">Name</th>
+                        <th class="text-left py-2 text-muted">API Key</th>
+                        <th class="text-right py-2 text-muted">Actions</th>
                     </tr>
                     </thead>
                     <tbody>
                     {{ range $i, $Sub := .SubUsers }}
                     <tr>
-                        <td class="py-2 text-foreground align-middle">{{ $Sub.DisplayName }}</td>
-                        <td class="py-2 align-middle">
-                            <input type="text" readonly class="bg-transparent text-muted font-mono text-sm w-full" id="subuser-key-{{ $Sub.ID }}" value="{{ $Sub.ApiKey }}">
-                        </td>
-                        <td class="py-2 text-center align-middle">
-                            <button type="button" class="py-2 px-3 rounded bg-card hover:bg-focused text-sm" title="Copy API Key" onclick="copyTextById('subuser-key-{{ $Sub.ID }}', event)">Copy</button>
-                            <form action="" method="post" class="inline-flex gap-1 items-center ml-2">
+                        <td class="py-2 pr-4 align-middle">
+                            <form action="" method="post" class="flex gap-1 items-center">
                                 <input type="hidden" name="action" value="rename_subuser">
                                 <input type="hidden" name="subuser_id" value="{{ $Sub.ID }}">
-                                <input type="text" name="subuser_name" value="{{ $Sub.Nickname }}" class="appearance-none bg-card text-foreground outline-none rounded py-1 px-2 text-sm w-28" required>
-                                <button type="submit" class="py-1 px-3 rounded bg-card hover:bg-focused text-sm" title="Rename">Rename</button>
+                                <input type="text" name="subuser_name" value="{{ $Sub.Nickname }}" aria-label="Sub-user name" minlength="1" maxlength="64" required
+                                       class="appearance-none bg-transparent hover:bg-card focus:bg-focused text-foreground outline-none rounded py-1 px-2 w-full" style="min-width: 0">
+                                <button type="submit" class="shrink-0 py-1 px-3 rounded bg-card hover:bg-focused text-sm" title="Rename">Rename</button>
                             </form>
-                            <form action="" method="post" class="inline" onsubmit="return confirm('确定要清空该子用户的统计数据吗？子用户与其 API 密钥会保留，此操作无法撤销。')">
-                                <input type="hidden" name="action" value="clear_subuser_data">
-                                <input type="hidden" name="subuser_id" value="{{ $Sub.ID }}">
-                                <button type="submit" class="py-2 px-3 rounded bg-card hover:bg-focused text-sm" title="Clear data">Clear</button>
-                            </form>
-                            <form action="" method="post" class="inline" onsubmit="return confirm('确定要删除该子用户及其全部数据吗？此操作无法撤销。')">
-                                <input type="hidden" name="action" value="delete_subuser">
-                                <input type="hidden" name="subuser_id" value="{{ $Sub.ID }}">
-                                <button type="submit" class="py-2 px-4 rounded bg-card hover:bg-focused text-danger text-sm" title="Delete sub-user">✕</button>
-                            </form>
+                        </td>
+                        <td class="py-2 pr-4 align-middle">
+                            <div class="flex gap-2 items-center">
+                                <input type="text" readonly aria-label="API Key" class="bg-transparent text-muted font-mono text-sm w-full truncate outline-none" style="min-width: 0" id="subuser-key-{{ $Sub.ID }}" value="{{ $Sub.ApiKey }}">
+                                <button type="button" class="shrink-0 py-1 px-3 rounded bg-card hover:bg-focused text-sm" title="Copy API Key" onclick="copyTextById('subuser-key-{{ $Sub.ID }}', event)">Copy</button>
+                            </div>
+                        </td>
+                        <td class="py-2 align-middle">
+                            <div class="flex gap-2 items-center justify-end">
+                                <form action="" method="post" onsubmit="return confirm('确定要清空该子用户的统计数据吗？子用户与其 API 密钥会保留，此操作无法撤销。')">
+                                    <input type="hidden" name="action" value="clear_subuser_data">
+                                    <input type="hidden" name="subuser_id" value="{{ $Sub.ID }}">
+                                    <button type="submit" class="py-1 px-3 rounded bg-card hover:bg-focused text-sm whitespace-nowrap" title="Clear data">Clear data</button>
+                                </form>
+                                <form action="" method="post" onsubmit="return confirm('确定要删除该子用户及其全部数据吗？此操作无法撤销。')">
+                                    <input type="hidden" name="action" value="delete_subuser">
+                                    <input type="hidden" name="subuser_id" value="{{ $Sub.ID }}">
+                                    <button type="submit" class="py-1 px-3 rounded bg-card hover:bg-focused text-danger text-sm" title="Delete sub-user" aria-label="Delete sub-user">✕</button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                     {{ end }}

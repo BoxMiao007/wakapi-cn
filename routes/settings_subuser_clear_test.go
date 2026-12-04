@@ -228,7 +228,7 @@ func TestSettingsPage_SubUserRowOffersClearDataAction(t *testing.T) {
 
 	assert.Contains(t, html, `name="action" value="clear_subuser_data"`)
 	assert.Contains(t, html, `name="subuser_id" value="clear-me"`)
-	assert.Contains(t, html, ">Clear</button>")
+	assert.Contains(t, html, ">Clear data</button>")
 	// clearing data must stay clearly separated from deleting the whole sub-user
 	assert.Contains(t, html, `name="action" value="delete_subuser"`)
 }
