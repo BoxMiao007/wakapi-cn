@@ -166,6 +166,7 @@ func (r *UserRepository) Update(user *models.User) (*models.User, error) {
 		"wakatime_api_key":         user.WakatimeApiKey,
 		"wakatime_api_url":         user.WakatimeApiUrl,
 		"has_data":                 user.HasData,
+		"integration_mode":         user.IntegrationMode,
 		"reset_token":              user.ResetToken,
 		"unsubscribe_token":        user.UnsubscribeToken,
 		"location":                 user.Location,

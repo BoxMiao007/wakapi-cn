@@ -31,6 +31,7 @@ type User struct {
 	ApiKey                 string                `json:"api_key" gorm:"unique; default:NULL"`
 	ParentID               string                `json:"parent_id" gorm:"size:255;default:'';index"` // id of the owning (main) user; empty for top-level accounts
 	Nickname               string                `json:"nickname" gorm:"size:255;default:''"`        // display name, mainly used by sub-users
+	IntegrationMode        bool                  `json:"-" gorm:"default:false; type:bool"`          // integration data space (e.g. Timekeep): durations are computed per entity rather than globally
 	Email                  string                `json:"email" gorm:"uniqueIndex:idx_user_email;size:255;default:null"`
 	Location               string                `json:"location"`
 	StartOfWeek            int                   `json:"start_of_week" gorm:"default:1"`
