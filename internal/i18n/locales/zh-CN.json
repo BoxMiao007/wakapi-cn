@@ -746,6 +746,7 @@
     "No sub-users yet.": "还没有子用户。",
     "Copy API Key": "复制 API 密钥",
     "Delete sub-user": "删除子用户",
+    "Delete": "删除",
     "Sub-users are private data spaces under your account. Each one has its own API key for reporting and keeps its own statistics, without needing a separate login. Use the \"Data Space\" switcher in the top bar to view their data.": "子用户是你账号下的私有数据空间。每个子用户都有自己用于上报的 API 密钥，并拥有独立的统计，无需单独登录。可在顶部栏的“数据空间”切换器查看它们的数据。",
     "sub-user created successfully": "子用户创建成功",
     "sub-user renamed successfully": "子用户重命名成功",
