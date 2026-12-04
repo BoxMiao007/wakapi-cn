@@ -36,6 +36,12 @@ func (suite *DurationRepositoryTestSuite) SetupSuite() {
 	suite.Repo = NewDurationRepository(db)
 }
 
+func (suite *DurationRepositoryTestSuite) TearDownSuite() {
+	if sqlDb, err := suite.TestDb.DB(); err == nil {
+		sqlDb.Close()
+	}
+}
+
 func TestDurationRepositoryTestSuite(t *testing.T) {
 	suite.Run(t, new(DurationRepositoryTestSuite))
 }

@@ -25,7 +25,6 @@ Wakapi 是一个极简、自托管、兼容 WakaTime 的编码统计后端。本
 1. 验证门通过:
    - 类型检查:`$env:CGO_ENABLED='0'; $pkgs = go list ./... | Where-Object { $_ -notmatch '/scripts$' }; go vet $pkgs`
    - 单元测试:同一 `$pkgs` 下执行 `$env:CGO_ENABLED='0'; go test $pkgs -run ./...`(来自 CI 的等价 PowerShell 写法)
-   - Windows 本地已知:`repositories` 包可能因 SQLite 测试库 `TempDir RemoveAll` 清理失败而报错;排除该包复跑,并在交付说明中如实说明,不得把失败写成通过。
 2. 功能跑通:用下面的方式启动并自测核心路径;有界面或输出变化,附截图或运行结果。
    ```powershell
    Copy-Item config.default.yml config.yml -ErrorAction SilentlyContinue
