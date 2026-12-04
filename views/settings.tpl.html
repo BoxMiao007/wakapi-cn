@@ -1119,15 +1119,13 @@
                     <!-- 圆角同心：按钮圆角 4px + 卡片内边距 12px = 卡片圆角 16px；阴影内联写，避免依赖预编译样式表中没有的类 -->
                     <div class="bg-card" style="border-radius: 16px; padding: 12px 12px 12px 16px; box-shadow: 0 0 0 0.5px rgb(255 255 255 / .06), 0 1px 2px rgb(0 0 0 / .16), 0 4px 12px rgb(0 0 0 / .10)">
                         <!-- 宽度不足时操作组整体换到下一行，按钮禁止换行，避免中文按钮被挤成竖排 -->
-                        <div class="flex items-center" style="flex-wrap: wrap; gap: 12px 16px">
-                            <div class="flex flex-col" style="flex: 1 1 18rem; min-width: 0; gap: 6px">
-                                <span class="font-semibold text-foreground truncate">{{ $Sub.DisplayName }}</span>
-                                <div class="flex items-center bg-focused rounded" style="gap: 8px; padding: 2px 2px 2px 10px; max-width: 26rem">
+                        <span class="block font-semibold text-foreground truncate" style="margin-bottom: 8px">{{ $Sub.DisplayName }}</span>
+                        <div class="flex items-center" style="flex-wrap: wrap; gap: 8px 16px">
+                                <div class="flex items-center bg-focused rounded" style="flex: 1 1 18rem; min-width: 0; max-width: 26rem; height: 28px; gap: 8px; padding: 0 0 0 10px">
                                     <input type="text" readonly aria-label="API Key" id="subuser-key-{{ $Sub.ID }}" value="{{ $Sub.ApiKey }}"
                                            class="bg-transparent text-muted font-mono text-xs truncate outline-none grow" style="min-width: 0">
                                     <button type="button" class="btn-default btn-small shrink-0 whitespace-nowrap" style="background: transparent" title="Copy API Key" onclick="copyTextById('subuser-key-{{ $Sub.ID }}', event)">Copy</button>
                                 </div>
-                            </div>
                             <div class="flex items-center shrink-0 whitespace-nowrap" style="gap: 8px; margin-left: auto">
                                 <button type="button" class="btn-default btn-small whitespace-nowrap" onclick="var d=document.getElementById('subuser-rename-{{ $Sub.ID }}'); d.open=!d.open; if(d.open){d.querySelector('input[name=subuser_name]').focus()}">Rename</button>
                                 <form action="" method="post" onsubmit="return confirm('确定要清空该子用户的统计数据吗？子用户与其 API 密钥会保留，此操作无法撤销。')">
