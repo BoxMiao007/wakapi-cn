@@ -1,5 +1,7 @@
 # 决策记录
 
+- 2026-12-28 — 同步只合并上游已发布 tag，不追未发布的 master 尾部提交 — 本次同步目标是 `2.20.0` tag，而非 `upstream/master`（其尾部 16 个未发布提交含 AI 心跳归一化数据迁移）。 — 未发版代码未经正式发布验证，迁移会改写生产心跳数据；待上游发版后下次同步再带上。
+
 - 2026-11-30 — 建立 `wakapi-cn` fork 与中文维护框架 — 基于官方 `muety/wakapi` 的 `master` 建立；界面汉化由本 fork 自行翻译，不参考第三方中文分支 — 放弃直接使用现成第三方中文 fork，避免上游落后、来源不清与后续同步风险。
 - 2026-11-30 — 汉化改为运行期 i18n 层 — 上游 `views/`、`routes/` 不写入中文；通过 `internal/i18n` + `middlewares.NewLocalizeMiddleware` 翻译渲染后的 HTML/SVG，邮件发送前翻译正文；词典 `internal/i18n/locales/zh-CN.json`。少量日期/时长/类型展示格式仍在代码中，作为数据格式化适配。 — 目标是让频繁同步上游时中文改动与上游模板/路由解耦，避免每次改 UI 都产生冲突。
 - 2026-11-30 — 兼容 WakaTime API Key 的 403 校验 — WakaTime 对 API Key 调用 `GET /users/current` 现在返回 403 和 `API Keys are only for plugins`，Wakapi 原先把所有 4xx 当失败；现识别该特定响应为有效插件 Key（无效 Key 仍为 401），以恢复 WakaTime 集成。 — 上游 API 行为变化，不能靠用户换 Key 解决。
