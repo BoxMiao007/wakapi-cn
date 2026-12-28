@@ -26,6 +26,7 @@ type SettingsViewModel struct {
 	// viewing, or nil when the main data space is active. Settings pages always act on
 	// the logged-in main account, so destructive actions must warn about this mismatch.
 	ActiveSubUser *models.User
+	WakatimeOAuthEnabled  bool
 }
 
 type SettingsVMCombinedAlias struct {

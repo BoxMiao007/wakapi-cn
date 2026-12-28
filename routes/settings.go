@@ -2,11 +2,13 @@ package routes
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"slices"
 	"sort"
 	"strconv"
@@ -21,6 +23,9 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/gorilla/schema"
+	"github.com/leandro-lugaresi/hub"
+	v1 "github.com/muety/wakapi/models/compat/wakatime/v1"
+	"golang.org/x/oauth2"
 
 	conf "github.com/muety/wakapi/config"
 	"github.com/muety/wakapi/helpers"
@@ -115,6 +120,7 @@ func (h *SettingsHandler) RegisterRoutes(router chi.Router) {
 	)
 	r.Get("/", h.GetIndex)
 	r.Get("/webauthn/options", h.GetWebAuthnOptions)
+	r.Get("/oauth/wakatime/callback", h.GetWakatimeOauthCallback)
 	r.Post("/", h.PostIndex)
 
 	router.Mount("/settings", r)
@@ -203,6 +209,12 @@ func (h *SettingsHandler) dispatchAction(action string) action {
 		return h.actionUpdateLeaderboard
 	case "toggle_wakatime":
 		return h.actionSetWakatimeApiKey
+	case "connect_wakatime":
+		return h.actionConnectWakatime
+	case "disconnect_wakatime":
+		return h.actionDisconnectWakatime
+	case "check_wakatime":
+		return h.actionCheckWakatime
 	case "import_wakatime":
 		return h.actionImportWakatime
 	case "regenerate_summaries":
@@ -274,6 +286,72 @@ func (h *SettingsHandler) GetWebAuthnOptions(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	routeutils.RespondJSON(w, http.StatusOK, webAuthnOptions)
+}
+
+func (h *SettingsHandler) GetWakatimeOauthCallback(w http.ResponseWriter, r *http.Request) {
+	oauthConfig := h.getWakatimeOauthConfig()
+	if oauthConfig == nil {
+		routeutils.SetError(r, w, "WakaTime OAuth is not configured on this server")
+		http.Redirect(w, r, h.config.Server.BasePath+"/settings", http.StatusFound)
+		return
+	}
+
+	user := middlewares.GetPrincipal(r)
+
+	// check whether authorization failed on wakatime's end (e.g. user denied access)
+	if errParam := r.URL.Query().Get("error"); errParam != "" {
+		conf.Log().Request(r).Warn("wakatime oauth callback returned error", "error", errParam)
+		routeutils.SetError(r, w, "connection to WakaTime failed or was denied")
+		http.Redirect(w, r, h.config.Server.BasePath+"/settings", http.StatusFound)
+		return
+	}
+
+	// validate oauth state param
+	savedState := routeutils.GetWakatimeOauthState(r)
+	state := r.URL.Query().Get("state")
+	if state == "" || savedState != state {
+		errMsg := "suspicious operation, got invalid state in wakatime oauth callback"
+		conf.Log().Request(r).Error(errMsg, "saved_state", savedState, "state", state)
+		routeutils.SetError(r, w, errMsg)
+		http.Redirect(w, r, h.config.Server.BasePath+"/settings", http.StatusFound)
+		return
+	}
+	routeutils.ClearWakatimeOauthState(r, w)
+
+	// only either the oauth-based (official WakaTime) or API key-based (custom instance) connection may be active
+	if user.WakatimeApiKey != "" {
+		routeutils.SetError(r, w, "cannot connect to WakaTime via OAuth while being connected to another instance via API key - please disconnect first")
+		http.Redirect(w, r, h.config.Server.BasePath+"/settings", http.StatusFound)
+		return
+	}
+
+	code := r.URL.Query().Get("code")
+	if code == "" {
+		routeutils.SetError(r, w, "no authorization code provided by WakaTime")
+		http.Redirect(w, r, h.config.Server.BasePath+"/settings", http.StatusFound)
+		return
+	}
+
+	// exchange authorization code for access and refresh tokens
+	// note: refresh token is currently never used, see my comment in user model for details
+	token, err := oauthConfig.Exchange(r.Context(), code) // opaque strings, no jwts
+	if err != nil {
+		conf.Log().Request(r).Error("failed to exchange wakatime oauth authorization code for access token", "error", err)
+		routeutils.SetError(r, w, "failed to exchange authorization code for access token")
+		http.Redirect(w, r, h.config.Server.BasePath+"/settings", http.StatusFound)
+		return
+	}
+
+	if _, err := h.userSrvc.SetWakatimeOAuthCredentials(user, token.AccessToken, token.RefreshToken); err != nil {
+		conf.Log().Request(r).Error("failed to save wakatime oauth credentials", "userID", user.ID, "error", err)
+		routeutils.SetError(r, w, conf.ErrInternalServerError)
+		http.Redirect(w, r, h.config.Server.BasePath+"/settings", http.StatusFound)
+		return
+	}
+
+	slog.Info("connected user to wakatime via oauth 2", "userID", user.ID)
+	routeutils.SetSuccess(r, w, "Successfully connected your WakaTime account")
+	http.Redirect(w, r, h.config.Server.BasePath+"/settings", http.StatusFound)
 }
 
 func (h *SettingsHandler) actionUpdateUser(w http.ResponseWriter, r *http.Request) actionResult {
@@ -707,6 +785,11 @@ func (h *SettingsHandler) actionSetWakatimeApiKey(w http.ResponseWriter, r *http
 		apiUrl = ""
 	}
 
+	// only either the oauth-based (official WakaTime) or API key-based (custom instance) connection may be active
+	if apiKey != "" && user.WakatimeAccessToken != "" {
+		return actionResult{http.StatusConflict, "", "cannot connect via API key while being connected to WakaTime via OAuth - please disconnect first", nil}
+	}
+
 	// Healthcheck, if a new API key is set, i.e. the feature is activated
 	if (user.WakatimeApiKey == "" && apiKey != "") && (!h.validateWakatimeUrl(apiUrl) || !h.validateWakatimeKey(apiKey, apiUrl)) {
 		return actionResult{http.StatusBadRequest, "", "failed to connect to WakaTime, API key or endpoint URL invalid?", nil}
@@ -719,6 +802,146 @@ func (h *SettingsHandler) actionSetWakatimeApiKey(w http.ResponseWriter, r *http
 	return actionResult{http.StatusOK, "Wakatime API Key updated successfully", "", nil}
 }
 
+func (h *SettingsHandler) actionConnectWakatime(w http.ResponseWriter, r *http.Request) actionResult {
+	if h.config.IsDev() {
+		loadTemplates()
+	}
+
+	oauthConfig := h.getWakatimeOauthConfig()
+	if oauthConfig == nil {
+		return actionResult{http.StatusForbidden, "", "WakaTime OAuth is not configured on this server", nil}
+	}
+
+	// only either the oauth-based (official WakaTime) or API key-based (custom instance) connection may be active
+	if user := middlewares.GetPrincipal(r); user.WakatimeApiKey != "" {
+		return actionResult{http.StatusConflict, "", "cannot connect to WakaTime via OAuth while being connected to another instance via API key - please disconnect first", nil}
+	}
+
+	state := routeutils.SetNewWakatimeOauthState(r, w)
+	http.Redirect(w, r, oauthConfig.AuthCodeURL(state), http.StatusFound)
+	return actionResult{-1, "", "", nil} // action responded itself
+}
+
+func (h *SettingsHandler) actionDisconnectWakatime(w http.ResponseWriter, r *http.Request) actionResult {
+	if h.config.IsDev() {
+		loadTemplates()
+	}
+
+	oauthConfig := h.getWakatimeOauthConfig()
+	if oauthConfig == nil {
+		return actionResult{http.StatusForbidden, "", "WakaTime OAuth is not configured on this server", nil}
+	}
+
+	user := middlewares.GetPrincipal(r)
+	if user.WakatimeAccessToken == "" {
+		return actionResult{http.StatusBadRequest, "", "not connected to WakaTime via OAuth", nil}
+	}
+
+	// revoke the token pair at WakaTime's end before clearing it locally, so failing revocation can simply be retried and doesn't leave behind an orphaned, still-active token
+	if err := h.revokeWakatimeToken(user.WakatimeAccessToken); err != nil {
+		conf.Log().Request(r).Error("failed to revoke wakatime oauth token", "userID", user.ID, "error", err)
+		return actionResult{http.StatusInternalServerError, "", "failed to revoke WakaTime token - please try again later", nil}
+	}
+
+	if _, err := h.userSrvc.SetWakatimeOAuthCredentials(user, "", ""); err != nil {
+		conf.Log().Request(r).Error("failed to clear wakatime oauth credentials", "userID", user.ID, "error", err)
+		return actionResult{http.StatusInternalServerError, "", conf.ErrInternalServerError, nil}
+	}
+
+	slog.Info("disconnected user from wakatime via oauth 2", "userID", user.ID)
+	return actionResult{http.StatusOK, "Successfully disconnected your WakaTime account", "", nil}
+}
+
+func (h *SettingsHandler) actionCheckWakatime(w http.ResponseWriter, r *http.Request) actionResult {
+	if h.config.IsDev() {
+		loadTemplates()
+	}
+
+	user := middlewares.GetPrincipal(r)
+	if user.WakatimeAccessToken == "" {
+		return actionResult{http.StatusBadRequest, "", "not connected to WakaTime via OAuth", nil}
+	}
+
+	request, err := http.NewRequest(
+		http.MethodGet,
+		conf.WakatimeApiUrl+conf.WakatimeApiUserUrl,
+		nil,
+	)
+	if err != nil {
+		conf.Log().Request(r).Error("failed to create wakatime user request", "userID", user.ID, "error", err)
+		return actionResult{http.StatusInternalServerError, "", "WakaTime connection failed due to unknown error", nil}
+	}
+	request.Header.Set("Authorization", fmt.Sprintf("Bearer %s", user.WakatimeAccessToken))
+
+	res, err := h.httpClient.Do(request)
+	if err != nil {
+		conf.Log().Request(r).Error("failed to check wakatime connection", "userID", user.ID, "error", err)
+		return actionResult{http.StatusInternalServerError, "", "WakaTime connection failed due to unknown error", nil}
+	}
+	defer res.Body.Close()
+
+	if res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden {
+		// the token seems to be outdated, so clear it to let the user reconnect via the regular connect flow
+		if _, err := h.userSrvc.SetWakatimeOAuthCredentials(user, "", ""); err != nil {
+			conf.Log().Request(r).Error("failed to clear wakatime oauth credentials", "userID", user.ID, "error", err)
+			return actionResult{http.StatusInternalServerError, "", conf.ErrInternalServerError, nil}
+		}
+		slog.Info("cleared outdated wakatime oauth credentials", "userID", user.ID)
+		return actionResult{res.StatusCode, "", "WakaTime connection failed, perhaps token was outdated. Please reconnect.", nil}
+	}
+
+	if res.StatusCode < 200 || res.StatusCode >= 300 {
+		conf.Log().Request(r).Error("wakatime connection check failed with unexpected status", "userID", user.ID, "status", res.StatusCode)
+		return actionResult{res.StatusCode, "", "WakaTime connection failed due to unknown error", nil}
+	}
+
+	// https://wakatime.com/developers#users
+	var wakatimeUser v1.UserViewModel
+	if err := json.NewDecoder(res.Body).Decode(&wakatimeUser); err != nil {
+		conf.Log().Request(r).Error("failed to parse wakatime user response", "userID", user.ID, "error", err)
+		return actionResult{http.StatusInternalServerError, "", "WakaTime connection failed due to unknown error", nil}
+	}
+
+	email := condition.Ternary(wakatimeUser.Data.Email != "", wakatimeUser.Data.Email, user.ID)
+	return actionResult{http.StatusOK, fmt.Sprintf("Connection successful, authenticated against WakaTime as %s.", email), "", nil}
+}
+
+func (h *SettingsHandler) revokeWakatimeToken(token string) error {
+	form := url.Values{
+		"client_id":     {h.config.App.WakatimeClientId},
+		"client_secret": {h.config.App.WakatimeClientSecret},
+		"token":         {token}, // revoking either the access or the refresh token invalidates both
+	}
+
+	request, err := http.NewRequest(
+		http.MethodPost,
+		conf.WakatimeOAuthRevokeUrl,
+		strings.NewReader(form.Encode()),
+	)
+	if err != nil {
+		return err
+	}
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+	res, err := h.httpClient.Do(request)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+
+	// wakatime says it will respond with 200 even if the token is already revoked or expired, making this idempotent
+	if res.StatusCode >= 200 && res.StatusCode < 300 {
+		return nil
+	}
+	// but even if they return 403 or 401, still keep going and clear local connection state, because otherwise users would be stuck with invalid token forever
+	if res.StatusCode == http.StatusBadRequest || res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden {
+		conf.Log().Warn("wakatime rejected token revocation, considering token revoked", "status", res.StatusCode)
+		return nil
+	}
+
+	return fmt.Errorf("wakatime token revocation failed with status %d", res.StatusCode) // any other non-2xx status is treated as a temporary failure, so user can retry revoking later
+}
+
 func (h *SettingsHandler) actionImportWakatime(w http.ResponseWriter, r *http.Request) actionResult {
 	if h.config.IsDev() {
 		loadTemplates()
@@ -729,7 +952,7 @@ func (h *SettingsHandler) actionImportWakatime(w http.ResponseWriter, r *http.Re
 	}
 
 	user := middlewares.GetPrincipal(r)
-	if user.WakatimeApiKey == "" {
+	if user.WakaTimeAuthHeader() == "" {
 		return actionResult{http.StatusForbidden, "", "not connected to wakatime", nil}
 	}
 
@@ -737,7 +960,7 @@ func (h *SettingsHandler) actionImportWakatime(w http.ResponseWriter, r *http.Re
 	kvKeyLastImport := fmt.Sprintf("%s_%s", conf.KeyLastImport, user.ID)
 	kvKeyLastImportSuccess := fmt.Sprintf("%s_%s", conf.KeyLastImportSuccess, user.ID)
 
-	importer := imports.NewWakatimeImporter(user.WakatimeApiKey, useLegacyImporter)
+	importer := imports.NewWakatimeImporter(user.WakaTimeAuthHeader(), useLegacyImporter)
 	if err := importer.Validate(user); err != nil {
 		return actionResult{http.StatusForbidden, "", fmt.Sprintf("Failed to import – %v", err), nil}
 	}
@@ -781,6 +1004,14 @@ func (h *SettingsHandler) actionImportWakatime(w http.ResponseWriter, r *http.Re
 		}
 		if importError != nil {
 			conf.Log().Error("wakatime import for user failed", "userID", user.ID, "error", importError)
+
+			// if import failed due to authorization errors, reset the user's wakatime connection (clear token) and notify them, so that they can reconnect
+			if errors.Is(importError, imports.ErrWakatimeAuth) {
+				conf.EventBus().Publish(hub.Message{
+					Name:   conf.EventWakatimeFailure,
+					Fields: map[string]interface{}{conf.FieldUser: user, conf.FieldPayload: 1},
+				})
+			}
 			return
 		}
 
@@ -1120,6 +1351,24 @@ func (h *SettingsHandler) actionGenerateInvite(w http.ResponseWriter, r *http.Re
 		&map[string]interface{}{
 			valueInviteCode: inviteCode,
 		},
+	}
+}
+
+func (h *SettingsHandler) getWakatimeOauthConfig() *oauth2.Config {
+	if h.config.App.WakatimeClientId == "" || h.config.App.WakatimeClientSecret == "" {
+		return nil
+	}
+
+	return &oauth2.Config{
+		ClientID:     h.config.App.WakatimeClientId,
+		ClientSecret: h.config.App.WakatimeClientSecret,
+		Scopes:       conf.WakatimeOAuthScopes,
+		Endpoint: oauth2.Endpoint{
+			AuthURL:   conf.WakatimeOAuthAuthUrl,
+			TokenURL:  conf.WakatimeOAuthTokenUrl,
+			AuthStyle: oauth2.AuthStyleInParams, // wakatime expects client credentials in the POST body, see https://wakatime.com/developers#authentication
+		},
+		RedirectURL: h.config.Server.GetPublicUrl() + h.config.Server.BasePath + "/settings/oauth/wakatime/callback",
 	}
 }
 
@@ -1481,6 +1730,7 @@ func (h *SettingsHandler) buildViewModel(r *http.Request, w http.ResponseWriter,
 		DisableWebAuthn:       h.config.Security.DisableWebAuthn,
 		SubUsers:              subUsers,
 		ActiveSubUser:         h.activeSubUser(r),
+		WakatimeOAuthEnabled:  h.getWakatimeOauthConfig() != nil,
 	}
 
 	return routeutils.WithSessionMessages(vm, r, w)

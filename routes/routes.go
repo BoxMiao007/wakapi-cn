@@ -35,7 +35,7 @@ func DefaultTemplateFuncs() template.FuncMap {
 		"join":           strings.Join,
 		"add":            add,
 		"mulf64":         mulF64,
-		"capitalize":     strutil.Capitalize,
+		"capitalize":     strutil.UpperFirst,
 		"lower":          strings.ToLower,
 		"toRunes":        utils.ToRunes,
 		"localTZOffset":  utils.LocalTZOffset,
@@ -50,6 +50,9 @@ func DefaultTemplateFuncs() template.FuncMap {
 		},
 		"getPublicUrl": func() string {
 			return config.Get().Server.PublicUrl
+		},
+		"getPublicHost": func() string {
+			return helpers.PublicHostname("wakapi")
 		},
 		"getVersion": func() string {
 			return config.Get().Version

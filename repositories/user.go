@@ -7,7 +7,6 @@ import (
 
 	"github.com/duke-git/lancet/v2/condition"
 	"github.com/muety/wakapi/models"
-	"github.com/muety/wakapi/utils"
 	"gorm.io/gorm"
 )
 
@@ -100,23 +99,21 @@ func (r *UserRepository) GetByLoggedInBefore(t time.Time) ([]*models.User, error
 	return r.getByLoggedIn(t, false)
 }
 
-// Returns a list of user ids, whose last heartbeat is not older than t
-// NOTE: Only ID field will be populated
+// Returns a list of users, whose last heartbeat is not older than t
 func (r *UserRepository) GetByLastActiveAfter(t time.Time) ([]*models.User, error) {
-	subQuery1 := r.db.Model(&models.Heartbeat{}).
-		Select(utils.QuoteSql(r.db, "user_id as %s, max(time) as time", "user")).
-		Group("user_id")
-
-	var userIds []string
-	if err := r.db.
-		Select(utils.QuoteSql(r.db, "user as %s", "id")).
-		Table("(?) as q", subQuery1).
+	subQuery := r.db.Model(&models.Heartbeat{}).
+		Select("user_id").
 		Where("time >= ?", models.CustomTime(t.Local())).
-		Scan(&userIds).Error; err != nil {
+		Distinct()
+
+	var users []*models.User
+	if err := r.db.
+		Model(&models.User{}).
+		Where("id in (?)", subQuery).
+		Find(&users).Error; err != nil {
 		return nil, err
 	}
-
-	return r.GetByIds(userIds)
+	return users, nil
 }
 
 func (r *UserRepository) Count() (int64, error) {
@@ -165,6 +162,8 @@ func (r *UserRepository) Update(user *models.User) (*models.User, error) {
 		"share_activity_chart":     user.ShareActivityChart,
 		"wakatime_api_key":         user.WakatimeApiKey,
 		"wakatime_api_url":         user.WakatimeApiUrl,
+		"wakatime_access_token":    user.WakatimeAccessToken,
+		"wakatime_refresh_token":   user.WakatimeRefreshToken,
 		"has_data":                 user.HasData,
 		"integration_mode":         user.IntegrationMode,
 		"reset_token":              user.ResetToken,
