@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode"
+	"unicode/utf8"
 	"uuid"
 
 	"github.com/duke-git/lancet/v2/convertor"
@@ -280,7 +282,7 @@ func (srv *UserService) CreateSubUser(parent *models.User, nickname string) (*mo
 	}
 
 	nickname = strings.TrimSpace(nickname)
-	if !models.ValidateUsername(nickname) {
+	if !validateSubUserName(nickname) {
 		return nil, errors.New("invalid sub-user name")
 	}
 
@@ -330,7 +332,7 @@ func (srv *UserService) RenameSubUser(parent *models.User, subUserId string, nic
 	}
 
 	nickname = strings.TrimSpace(nickname)
-	if !models.ValidateUsername(nickname) {
+	if !validateSubUserName(nickname) {
 		return nil, errors.New("invalid sub-user name")
 	}
 
@@ -344,6 +346,16 @@ func (srv *UserService) RenameSubUser(parent *models.User, subUserId string, nic
 
 	srv.FlushUserCache(subUserId)
 	return srv.repository.UpdateField(subUser, "nickname", nickname)
+}
+
+// validateSubUserName validates a sub-user's display nickname. Sub-users log in via internal UUIDs
+// and their nickname is a display-only label, so unlike account usernames (strict ASCII regex upstream)
+// it may contain non-ASCII characters like Chinese and be shorter than three characters.
+func validateSubUserName(nickname string) bool {
+	if nickname == "" || utf8.RuneCountInString(nickname) > 64 {
+		return false
+	}
+	return !strings.ContainsFunc(nickname, unicode.IsSpace)
 }
 
 func (srv *UserService) GetActive(exact bool) ([]*models.User, error) {
@@ -507,7 +519,7 @@ func (srv *UserService) Delete(user *models.User) error {
 		if err := srv.repository.DeleteTx(user, tx); err != nil {
 			return err
 		}
-		if err := srv.keyValueService.DeleteWildcardTx(fmt.Sprintf("*_%s", user.ID), tx); err != nil {
+		if err := srv.keyValueService.DeleteBySuffixTx(fmt.Sprintf("_%s", user.ID), tx); err != nil {
 			return err
 		}
 

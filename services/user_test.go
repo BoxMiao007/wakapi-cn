@@ -2,6 +2,7 @@ package services
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -313,6 +314,21 @@ func (suite *UserServiceTestSuite) TestUserService_CacheTTLEviction() {
 	suite.Nil(err)
 	suite.Equal(suite.TestUser, userExpired)
 	suite.UserRepo.AssertNumberOfCalls(suite.T(), "FindOne", 2)
+}
+
+func (suite *UserServiceTestSuite) TestUserService_ValidateSubUserName() {
+	// sub-user nicknames are display labels: Chinese and short names must stay allowed
+	// even though upstream tightened account usernames to a strict ASCII regex
+	suite.True(validateSubUserName("编程统计"))
+	suite.True(validateSubUserName("手机"))
+	suite.True(validateSubUserName("A"))
+	suite.True(validateSubUserName("Work-1"))
+	suite.True(validateSubUserName(strings.Repeat("字", 64)))
+	suite.False(validateSubUserName(""))
+	suite.False(validateSubUserName("two words"))
+	suite.False(validateSubUserName("全角　空格"))
+	suite.False(validateSubUserName("ab\tcd"))
+	suite.False(validateSubUserName(strings.Repeat("字", 65)))
 }
 
 func (suite *UserServiceTestSuite) createSut() (*UserService, *hub.Hub) {

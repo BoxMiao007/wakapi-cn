@@ -45,7 +45,7 @@ func computeDurationsForTestUser(t *testing.T, user *models.User, heartbeats []*
 	from := heartbeats[0].Time.T().Add(-1 * time.Hour)
 	to := heartbeats[len(heartbeats)-1].Time.T().Add(1 * time.Hour)
 	heartbeatService.
-		On("StreamAllWithinExcludingHeartbeats", from, to, user, models.ExcludeFromDurations).
+		On("StreamAllWithinRaw", from, to, user).
 		Return(streamSlice(heartbeats), nil)
 
 	sut := NewDurationService(durationRepository, heartbeatService, userService, languageMappingService)

@@ -110,35 +110,60 @@ func (suite *HeartbeatRepositoryTestSuite) TestGetLatestByFiltersRespectsCutoff(
 	suite.Equal("expired", latest.Project)
 }
 
-func (suite *HeartbeatRepositoryTestSuite) TestHeartbeatRepository_StreamWithinExcludingHeartbeats() {
-	entities := suite.streamEntitiesExcluding(models.ExcludeFromDurations)
-
-	assert.NotContains(suite.T(), entities, "app_aicoding")
-	assert.Contains(suite.T(), entities, "file_coding")
-	assert.Contains(suite.T(), entities, "app_coding")
-	assert.Contains(suite.T(), entities, "file_aicoding")
-	assert.Contains(suite.T(), entities, "empty_empty")
-}
-
-func (suite *HeartbeatRepositoryTestSuite) TestHeartbeatRepository_StreamWithinExcludingHeartbeats_NullValues() {
-	entities := suite.streamEntitiesExcluding(models.ExcludeFromDurations)
-
-	assert.Contains(suite.T(), entities, "app_null")
-	assert.Contains(suite.T(), entities, "null_aicoding")
-	assert.Contains(suite.T(), entities, "null_null")
-	assert.Contains(suite.T(), entities, "file_null")
-	assert.Contains(suite.T(), entities, "null_coding")
-}
-
-func (suite *HeartbeatRepositoryTestSuite) streamEntitiesExcluding(exclusions []models.HeartbeatExclusionFilter) []string {
-	sut := NewHeartbeatRepository(suite.TestDb)
-
-	heartbeats, err := sut.StreamWithinExcludingHeartbeats(suite.TestStartTime.Add(-1*time.Hour), suite.TestStartTime.Add(1*time.Hour), suite.TestUser, exclusions)
-	suite.Require().NoError(err)
-
-	var entities []string
-	for h := range heartbeats {
-		entities = append(entities, h.Entity)
+func (suite *HeartbeatRepositoryTestSuite) TestUpdateColumnsBatch() {
+	created := suite.TestStartTime.Add(5 * time.Hour)
+	hb := &models.Heartbeat{
+		UserID:        suite.TestUser.ID,
+		Entity:        "Claude 123",
+		Project:       "p1",
+		Type:          models.HeartbeatTypeApp,
+		Category:      models.HeartbeatCategoryAiCoding,
+		Language:      "Go",
+		Branch:        "main",
+		AIInputTokens: 42,
+		Origin:        models.HeartbeatOriginWakatime,
+		Time:          models.CustomTime(created),
+		CreatedAt:     models.CustomTime(created),
 	}
-	return entities
+	hb.Hashed()
+	suite.Require().NoError(suite.TestDb.Create(hb).Error)
+	suite.T().Cleanup(func() { suite.NoError(suite.TestDb.Delete(hb).Error) })
+
+	update := *hb
+	update.Entity = models.UnassignedAIAgentSessionEntity
+	update.Language = "Rust"
+	update.Branch = ""
+
+	repo := NewHeartbeatRepository(suite.TestDb)
+	suite.Require().NoError(repo.UpdateColumnsBatch([]*models.Heartbeat{&update}, "entity", "language", "branch"))
+
+	var loaded models.Heartbeat
+	suite.Require().NoError(suite.TestDb.First(&loaded, hb.ID).Error)
+	assert.Equal(suite.T(), models.UnassignedAIAgentSessionEntity, loaded.Entity)
+	assert.Equal(suite.T(), "Rust", loaded.Language)
+	assert.Equal(suite.T(), "", loaded.Branch)
+	assert.Equal(suite.T(), hb.Hash, loaded.Hash)
+	assert.True(suite.T(), hb.CreatedAt.T().Equal(loaded.CreatedAt.T()))
+	assert.Equal(suite.T(), hb.AIInputTokens, loaded.AIInputTokens)
+	assert.Equal(suite.T(), hb.Origin, loaded.Origin)
+	assert.Equal(suite.T(), hb.Project, loaded.Project)
+}
+
+func (suite *HeartbeatRepositoryTestSuite) TestGetLatestByUserWithin() {
+	now := suite.TestStartTime.Add(2 * time.Hour)
+	rows := []*models.Heartbeat{
+		{UserID: suite.TestUser.ID, Project: "p1", Entity: "a.go", Type: models.HeartbeatTypeFile, Language: "Go", Branch: "main", Time: models.CustomTime(now.Add(-2 * time.Minute))},
+		{UserID: suite.TestUser.ID, Project: "p1", Entity: "Claude 123", Type: models.HeartbeatTypeApp, Category: models.HeartbeatCategoryAiCoding, Time: models.CustomTime(now.Add(-1 * time.Minute))},
+		{UserID: suite.TestUser.ID, Project: "p1", Entity: "b.go", Type: models.HeartbeatTypeFile, Language: "Rust", Branch: "dev", Time: models.CustomTime(now.Add(time.Minute))},
+	}
+	for _, h := range rows {
+		h.CreatedAt = models.CustomTime(now)
+		h.Hashed()
+		suite.Require().NoError(suite.TestDb.Create(h).Error)
+	}
+
+	latest, err := NewHeartbeatRepository(suite.TestDb).GetLatestByUserWithin(suite.TestUser.ID, map[string][]string{"project": {"p1"}, "type": {models.HeartbeatTypeFile}}, now.Add(-5*time.Minute), now)
+	suite.Require().NoError(err)
+	suite.Require().NotNil(latest)
+	assert.Equal(suite.T(), "a.go", latest.Entity)
 }

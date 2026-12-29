@@ -2,6 +2,10 @@ package api
 
 import (
 	"fmt"
+	"net/http"
+	"regexp"
+	"time"
+
 	"github.com/duke-git/lancet/v2/maputil"
 	"github.com/duke-git/lancet/v2/slice"
 	"github.com/go-chi/chi/v5"
@@ -14,21 +18,29 @@ import (
 	"github.com/muety/wakapi/services"
 	"github.com/muety/wakapi/utils"
 	"github.com/narqo/go-badge"
-	"net/http"
-	"time"
 )
+
+const (
+	badgeCacheTtl       = time.Hour
+	badgeCacheCapacity  = 2048
+	maxBadgeLabelLength = 128
+	maxBadgeColorLength = 32
+)
+
+var badgeColorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{3,8}$`)
 
 type BadgeHandler struct {
 	config      *conf.Config
-	cache       *ttlcache.Cache[string, []byte]
+	cache       *ttlcache.Cache[string, v1.BadgeData]
 	userSrvc    services.IUserService
 	summarySrvc services.ISummaryService
 }
 
 func NewBadgeHandler(userService services.IUserService, summaryService services.ISummaryService) *BadgeHandler {
-	cache := ttlcache.New[string, []byte](
-		ttlcache.WithTTL[string, []byte](time.Hour),
-		ttlcache.WithDisableTouchOnHit[string, []byte](),
+	cache := ttlcache.New[string, v1.BadgeData](
+		ttlcache.WithTTL[string, v1.BadgeData](badgeCacheTtl),
+		ttlcache.WithCapacity[string, v1.BadgeData](badgeCacheCapacity),
+		ttlcache.WithDisableTouchOnHit[string, v1.BadgeData](),
 	)
 	go cache.Start()
 
@@ -63,42 +75,80 @@ func (h *BadgeHandler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 	filters.WithSelectFilteredOnly()
 
-	cacheKey := fmt.Sprintf("%s_%v_%s_%s", user.ID, *interval.Key, filters.Hash(), r.URL.RawQuery)
-	noCache := utils.IsNoCache(r, 1*time.Hour)
-	if cacheItem := h.cache.Get(cacheKey); cacheItem != nil && !noCache {
-		respondSvg(w, cacheItem.Value())
+	customLabel := r.URL.Query().Get("label")
+	if len(customLabel) > maxBadgeLabelLength {
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write([]byte("badge label too long"))
 		return
 	}
 
-	params := &models.SummaryParams{
-		From:    interval.Start,
-		To:      interval.End,
-		User:    user,
-		Filters: filters,
+	customColor := r.URL.Query().Get("color")
+	if len(customColor) > maxBadgeColorLength {
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write([]byte("badge color too long"))
+		return
 	}
 
-	summary, err, status := routeutils.LoadUserSummaryByParams(h.summarySrvc, params)
+	if customColor != "" {
+		customColor = normalizeBadgeColor(customColor)
+		if !isValidBadgeColor(customColor) {
+			w.WriteHeader(http.StatusBadRequest)
+			w.Write([]byte("invalid badge color"))
+			return
+		}
+	}
+
+	cacheKey := fmt.Sprintf("%s_%v_%s", user.ID, *interval.Key, filters.Hash())
+	noCache := utils.IsNoCache(r, badgeCacheTtl)
+
+	var badgeData v1.BadgeData
+	if cacheItem := h.cache.Get(cacheKey); cacheItem != nil && !noCache {
+		badgeData = cacheItem.Value()
+	} else {
+		params := &models.SummaryParams{
+			From:    interval.Start,
+			To:      interval.End,
+			User:    user,
+			Filters: filters,
+		}
+
+		summary, err, status := routeutils.LoadUserSummaryByParams(h.summarySrvc, params)
+		if err != nil {
+			w.WriteHeader(status)
+			w.Write([]byte(err.Error()))
+			return
+		}
+
+		badgeData = *v1.NewBadgeDataFrom(summary)
+		h.cache.Set(cacheKey, badgeData, badgeCacheTtl)
+	}
+
+	if customLabel != "" {
+		badgeData.Label = customLabel
+	}
+	if customColor != "" {
+		badgeData.Color = customColor
+	}
+	badgeData.Color = normalizeBadgeColor(badgeData.Color)
+
+	badgeSvg, err := badge.RenderBytes(badgeData.Label, badgeData.Message, badge.Color(badgeData.Color))
 	if err != nil {
-		w.WriteHeader(status)
+		w.WriteHeader(http.StatusInternalServerError)
 		w.Write([]byte(err.Error()))
 		return
 	}
-
-	badgeData := v1.NewBadgeDataFrom(summary)
-	if customLabel := r.URL.Query().Get("label"); customLabel != "" {
-		badgeData.Label = customLabel
-	}
-	if customColor := r.URL.Query().Get("color"); customColor != "" {
-		badgeData.Color = customColor
-	}
-
-	if badgeData.Color[0:1] != "#" && !slice.Contain(maputil.Keys(badge.ColorScheme), badgeData.Color) {
-		badgeData.Color = "#" + badgeData.Color
-	}
-
-	badgeSvg, err := badge.RenderBytes(badgeData.Label, badgeData.Message, badge.Color(badgeData.Color))
-	h.cache.Set(cacheKey, badgeSvg, ttlcache.DefaultTTL)
 	respondSvg(w, badgeSvg)
+}
+
+func normalizeBadgeColor(color string) string {
+	if color[0:1] != "#" && !slice.Contain(maputil.Keys(badge.ColorScheme), color) {
+		return "#" + color
+	}
+	return color
+}
+
+func isValidBadgeColor(color string) bool {
+	return slice.Contain(maputil.Keys(badge.ColorScheme), color) || badgeColorPattern.MatchString(color)
 }
 
 func respondSvg(w http.ResponseWriter, data []byte) {

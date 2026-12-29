@@ -778,6 +778,9 @@
     "invalid parent user": "无效的主用户",
     "You are viewing a sub-user data space. The actions below apply to your main account only and will not affect that sub-user.": "当前正在查看子用户的数据空间。以下操作仅作用于你的主账号，不会影响该子用户。",
     "you are viewing a sub-user data space, switch back to your main data space to clear its data": "当前正在查看子用户的数据空间，请先切换回主数据空间再清空数据",
-    "sub-user data cleared successfully": "子用户数据已清空"
+    "sub-user data cleared successfully": "子用户数据已清空",
+    "badge label too long": "徽章标签过长",
+    "badge color too long": "徽章颜色过长",
+    "invalid badge color": "徽章颜色无效"
   }
 }

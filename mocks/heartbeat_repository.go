@@ -17,6 +17,11 @@ func (m *HeartbeatRepositoryMock) InsertBatch(h []*models.Heartbeat) error {
 	return args.Error(0)
 }
 
+func (m *HeartbeatRepositoryMock) UpdateColumnsBatch(h []*models.Heartbeat, columns ...string) error {
+	args := m.Called(h, columns)
+	return args.Error(0)
+}
+
 func (m *HeartbeatRepositoryMock) GetAll() ([]*models.Heartbeat, error) {
 	args := m.Called()
 	if args.Get(0) != nil {
@@ -97,10 +102,10 @@ func (m *HeartbeatRepositoryMock) StreamWithin(from, to time.Time, user *models.
 	return nil, args.Error(1)
 }
 
-func (m *HeartbeatRepositoryMock) StreamWithinExcludingHeartbeats(from, to time.Time, user *models.User, exclusions []models.HeartbeatExclusionFilter) (chan *models.Heartbeat, error) {
-	args := m.Called(from, to, user, exclusions)
+func (m *HeartbeatRepositoryMock) GetLatestByUserWithin(userID string, filters map[string][]string, from, to time.Time) (*models.Heartbeat, error) {
+	args := m.Called(userID, filters, from, to)
 	if args.Get(0) != nil {
-		return args.Get(0).(chan *models.Heartbeat), args.Error(1)
+		return args.Get(0).(*models.Heartbeat), args.Error(1)
 	}
 	return nil, args.Error(1)
 }

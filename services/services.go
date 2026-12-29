@@ -43,6 +43,7 @@ type IProjectService interface {
 type IHeartbeatService interface {
 	Insert(*models.Heartbeat) error
 	InsertBatch([]*models.Heartbeat) error
+	NormalizeAIHeartbeats(*models.User, time.Time, time.Time) (int, error)
 	Count(bool) (int64, error)
 	CountByUser(*models.User) (int64, error)
 	CountByUsers([]*models.User) ([]*models.CountByUser, error)
@@ -59,7 +60,6 @@ type IHeartbeatService interface {
 	GetEntitySetByUser(uint8, string) ([]string, error)
 	StreamAllWithin(time.Time, time.Time, *models.User) (chan *models.Heartbeat, error)
 	StreamAllWithinRaw(time.Time, time.Time, *models.User) (chan *models.Heartbeat, error)
-	StreamAllWithinExcludingHeartbeats(time.Time, time.Time, *models.User, []models.HeartbeatExclusionFilter) (chan *models.Heartbeat, error)
 	StreamAllWithinByFilters(time.Time, time.Time, *models.User, *models.Filters) (chan *models.Heartbeat, error)
 	DeleteBefore(time.Time) error
 	DeleteByUser(*models.User) error
@@ -80,6 +80,7 @@ type IKeyValueService interface {
 	DeleteStringTx(string, *gorm.DB) error
 	DeleteWildcard(string) error
 	DeleteWildcardTx(string, *gorm.DB) error
+	DeleteBySuffixTx(string, *gorm.DB) error
 	ReplaceKeySuffix(string, string) error
 }
 

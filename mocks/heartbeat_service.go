@@ -22,6 +22,11 @@ func (m *HeartbeatServiceMock) InsertBatch(h []*models.Heartbeat) error {
 	return args.Error(0)
 }
 
+func (m *HeartbeatServiceMock) NormalizeAIHeartbeats(user *models.User, from, to time.Time) (int, error) {
+	args := m.Called(user, from, to)
+	return args.Int(0), args.Error(1)
+}
+
 func (m *HeartbeatServiceMock) Count(a bool) (int64, error) {
 	args := m.Called(a)
 	return int64(args.Int(0)), args.Error(1)
@@ -49,11 +54,6 @@ func (m *HeartbeatServiceMock) StreamAllWithin(t time.Time, t2 time.Time, u *mod
 
 func (m *HeartbeatServiceMock) StreamAllWithinRaw(t time.Time, t2 time.Time, u *models.User) (chan *models.Heartbeat, error) {
 	args := m.Called(t, t2, u)
-	return args.Get(0).(chan *models.Heartbeat), args.Error(1)
-}
-
-func (m *HeartbeatServiceMock) StreamAllWithinExcludingHeartbeats(t time.Time, t2 time.Time, u *models.User, exclusions []models.HeartbeatExclusionFilter) (chan *models.Heartbeat, error) {
-	args := m.Called(t, t2, u, exclusions)
 	return args.Get(0).(chan *models.Heartbeat), args.Error(1)
 }
 
