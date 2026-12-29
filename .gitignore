@@ -29,3 +29,5 @@ scripts/mysql_to_*.yml
 go.work
 go.work.sum
 .tmp/
+
+.agent-output/
